@@ -138,7 +138,8 @@ body {
 
 input[type="text"],
 input[type="password"],
-textarea {
+textarea,
+select {
   width: 100%;
   padding: 11px 13px;
   border-radius: 10px;
@@ -148,6 +149,68 @@ textarea {
   font: inherit;
   font-size: 14px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+select {
+  appearance: none;
+  cursor: pointer;
+}
+
+.a11y-bar select {
+  width: auto;
+  padding: 6px 11px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.a11y-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: #0c1526;
+}
+
+.a11y-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.a11y-group label {
+  font-weight: 600;
+}
+
+.translate-panel {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: #0c1526;
+}
+
+.translate-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.translate-output {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 textarea {

@@ -40,6 +40,17 @@
   var stepItems = Array.prototype.slice.call(
     document.querySelectorAll(".steps li[data-step]")
   );
+  var documentTypeSelect = document.getElementById("document-type");
+  var documentTypeHint = document.getElementById("document-type-hint");
+  var voiceLangSelect = document.getElementById("voice-lang");
+  var speakBtn = document.getElementById("speak-btn");
+  var stopSpeakBtn = document.getElementById("stop-speak-btn");
+  var translateLangSelect = document.getElementById("translate-lang");
+  var translateBtn = document.getElementById("translate-btn");
+  var translatePanel = document.getElementById("translate-panel");
+  var translateOutput = document.getElementById("translate-output");
+  var translateLangLabel = document.getElementById("translate-lang-label");
+  var translateMeta = document.getElementById("translate-meta");
 
   var selectedFile = null;
   var previewUrl = null;
@@ -49,6 +60,11 @@
   var phaseTimers = [];
   var progressStart = 0;
   var lastElapsed = "";
+  var presetsById = {};
+  var translatedText = "";
+  var speechSupported = !!(
+    window.speechSynthesis && window.SpeechSynthesisUtterance
+  );
 
   function generateRequestId() {
     return (
@@ -169,6 +185,77 @@
     stepState = {};
   }
 
+  function loadPresets() {
+    fetch("/v1/ocr/presets")
+      .then(function (response) {
+        return response.ok ? response.json() : null;
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.presets)) return;
+        var groups = {};
+        data.presets.forEach(function (preset) {
+          presetsById[preset.id] = preset;
+          if (!groups[preset.category]) {
+            var optgroup = document.createElement("optgroup");
+            optgroup.label = preset.category;
+            documentTypeSelect.appendChild(optgroup);
+            groups[preset.category] = optgroup;
+          }
+          var option = document.createElement("option");
+          option.value = preset.id;
+          option.textContent = preset.label;
+          groups[preset.category].appendChild(option);
+        });
+      })
+      .catch(function () {
+        // Presets are optional; manual fields still work.
+      });
+  }
+
+  function resultToText(payload) {
+    if (!payload || typeof payload.data === "undefined") return "";
+    var data = payload.data;
+    if (typeof data === "string") return data;
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      var lines = [];
+      Object.keys(data).forEach(function (key) {
+        var value = data[key];
+        if (value === null || typeof value === "undefined") {
+          lines.push(key + ": -");
+        } else if (typeof value === "string") {
+          lines.push(key + ": " + value);
+        } else {
+          lines.push(key + ": " + JSON.stringify(value));
+        }
+      });
+      return lines.join("\n");
+    }
+    return JSON.stringify(data, null, 2);
+  }
+
+  function speakText(text) {
+    if (!speechSupported || !text) return;
+    window.speechSynthesis.cancel();
+    var utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = voiceLangSelect.value;
+    utterance.rate = 1;
+    utterance.onstart = function () {
+      stopSpeakBtn.classList.remove("hidden");
+    };
+    utterance.onend = function () {
+      stopSpeakBtn.classList.add("hidden");
+    };
+    utterance.onerror = function () {
+      stopSpeakBtn.classList.add("hidden");
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function stopSpeaking() {
+    if (speechSupported) window.speechSynthesis.cancel();
+    stopSpeakBtn.classList.add("hidden");
+  }
+
   function showError(message) {
     errorBox.textContent = message;
     errorBox.classList.remove("hidden");
@@ -259,6 +346,12 @@
 
   function renderResult(payload) {
     lastResult = payload;
+    translatedText = "";
+    stopSpeaking();
+    translatePanel.classList.add("hidden");
+    translateOutput.textContent = "";
+    translateLangLabel.textContent = "";
+    translateMeta.textContent = "";
 
     metaRequest.textContent = payload.request_id || "—";
     metaModel.textContent = payload.model || "—";
@@ -383,6 +476,101 @@
       });
   });
 
+  documentTypeSelect.addEventListener("change", function () {
+    var preset = presetsById[documentTypeSelect.value];
+    if (preset) {
+      targetFieldsInput.value = preset.target_fields.join(", ");
+      documentTypeHint.textContent = preset.description;
+    } else {
+      targetFieldsInput.value = "";
+      documentTypeHint.textContent =
+        "Pilih preset untuk mengisi field otomatis, atau isi manual.";
+    }
+  });
+
+  if (speechSupported) {
+    speakBtn.addEventListener("click", function () {
+      var text = translatedText || resultToText(lastResult);
+      if (text) speakText(text);
+    });
+    stopSpeakBtn.addEventListener("click", stopSpeaking);
+  } else {
+    speakBtn.disabled = true;
+    speakBtn.title = "Text-to-speech is not supported in this browser.";
+  }
+
+  translateBtn.addEventListener("click", function () {
+    if (!lastResult) return;
+
+    var apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      showError("Please enter your API key to translate.");
+      apiKeyInput.focus();
+      return;
+    }
+
+    var text = resultToText(lastResult);
+    if (!text) {
+      showError("There is no OCR text to translate.");
+      return;
+    }
+
+    hideError();
+    var originalLabel = translateBtn.textContent;
+    translateBtn.disabled = true;
+    translateBtn.textContent = "Translating…";
+
+    fetch("/v1/ocr/translate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + apiKey
+      },
+      body: JSON.stringify({
+        text: text,
+        target_language: translateLangSelect.value
+      })
+    })
+      .then(function (response) {
+        return response
+          .json()
+          .catch(function () {
+            return null;
+          })
+          .then(function (payload) {
+            if (!response.ok) {
+              throw new Error(extractErrorDetail(response.status, payload));
+            }
+            return payload;
+          });
+      })
+      .then(function (payload) {
+        if (rememberKey.checked) {
+          localStorage.setItem(STORAGE_KEY, apiKey);
+        } else {
+          localStorage.removeItem(STORAGE_KEY);
+        }
+        translatedText = payload.translated_text || "";
+        translateLangLabel.textContent =
+          "→ " + (payload.target_language || translateLangSelect.value);
+        var metaParts = [];
+        if (payload.model) metaParts.push(payload.model);
+        if (typeof payload.tokens_used === "number") {
+          metaParts.push(payload.tokens_used + " tokens");
+        }
+        translateMeta.textContent = metaParts.join(" · ");
+        translateOutput.textContent = translatedText;
+        translatePanel.classList.remove("hidden");
+      })
+      .catch(function (error) {
+        showError(error.message || "Translation failed. Please try again.");
+      })
+      .finally(function () {
+        translateBtn.disabled = false;
+        translateBtn.textContent = originalLabel;
+      });
+  });
+
   dropZone.addEventListener("click", function () {
     fileInput.click();
   });
@@ -466,12 +654,19 @@
     requestIdInput.value = generateRequestId();
     resultCard.classList.add("hidden");
     rawJson.classList.add("hidden");
+    translatePanel.classList.add("hidden");
+    translatedText = "";
+    stopSpeaking();
     hideProgress();
     lastResult = null;
+    documentTypeSelect.value = "";
+    documentTypeHint.textContent =
+      "Pilih preset untuk mengisi field otomatis, atau isi manual.";
     hideError();
   });
 
   requestIdInput.value = generateRequestId();
+  loadPresets();
 
   try {
     var savedKey = localStorage.getItem(STORAGE_KEY);

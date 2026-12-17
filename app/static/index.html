@@ -68,6 +68,14 @@
         </div>
 
         <label class="field">
+          <span>Document type</span>
+          <select id="document-type">
+            <option value="">General (custom fields)</option>
+          </select>
+          <small id="document-type-hint">Pilih preset untuk mengisi field otomatis, atau isi manual.</small>
+        </label>
+
+        <label class="field">
           <span>Target fields</span>
           <input
             id="target-fields"
@@ -140,6 +148,35 @@
         <span class="meta-chip">Time <strong id="meta-time"></strong></span>
       </div>
 
+      <div class="a11y-bar">
+        <div class="a11y-group">
+          <label for="voice-lang">Read aloud</label>
+          <select id="voice-lang">
+            <option value="id-ID">Bahasa Indonesia</option>
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="ms-MY">Bahasa Melayu</option>
+            <option value="zh-CN">Chinese</option>
+            <option value="ja-JP">Japanese</option>
+            <option value="ar-SA">Arabic</option>
+          </select>
+          <button type="button" id="speak-btn" class="btn ghost small">Read aloud</button>
+          <button type="button" id="stop-speak-btn" class="btn ghost small hidden">Stop</button>
+        </div>
+        <div class="a11y-group">
+          <label for="translate-lang">Translate to</label>
+          <select id="translate-lang">
+            <option value="English">English</option>
+            <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+            <option value="Bahasa Melayu">Bahasa Melayu</option>
+            <option value="Chinese">Chinese</option>
+            <option value="Japanese">Japanese</option>
+            <option value="Arabic">Arabic</option>
+          </select>
+          <button type="button" id="translate-btn" class="btn ghost small">Translate</button>
+        </div>
+      </div>
+
       <div class="table-wrap">
         <table class="result-table">
           <thead>
@@ -153,6 +190,14 @@
       </div>
 
       <pre id="raw-json" class="raw-json hidden"></pre>
+
+      <div id="translate-panel" class="translate-panel hidden">
+        <div class="translate-head">
+          <span>Translation <span id="translate-lang-label" class="hint"></span></span>
+          <span id="translate-meta" class="hint"></span>
+        </div>
+        <p id="translate-output" class="translate-output"></p>
+      </div>
     </section>
   </main>
 

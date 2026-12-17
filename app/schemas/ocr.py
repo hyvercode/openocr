@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _FIELD_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]{1,40}$")
 _REQUEST_ID_PATTERN = r"^[a-zA-Z0-9_.:-]{1,128}$"
+_LANGUAGE_PATTERN = r"^[A-Za-z][A-Za-z \-]{1,49}$"
 
 
 class OcrRequest(BaseModel):
@@ -48,3 +49,29 @@ class OcrRequest(BaseModel):
                 seen.add(item)
                 cleaned.append(item)
         return cleaned
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=20000)
+    target_language: str = Field(
+        ...,
+        min_length=2,
+        max_length=50,
+        pattern=_LANGUAGE_PATTERN,
+        description="Target language name or code, e.g. English or id-ID",
+    )
+    source_language: Optional[str] = Field(
+        default=None,
+        min_length=2,
+        max_length=50,
+        pattern=_LANGUAGE_PATTERN,
+    )
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "text": "Nama: Budi Santoso\nNIK: 3201010101010001",
+                "target_language": "English",
+            }
+        }
+    )

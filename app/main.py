@@ -6,6 +6,8 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.v1.account import router as account_router
+from app.api.v1.admin import router as admin_router
 from app.api.v1.ocr import router as ocr_router
 from app.core.config import settings
 from app.models.database import Base, engine
@@ -32,6 +34,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(ocr_router)
+app.include_router(account_router)
+app.include_router(admin_router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 

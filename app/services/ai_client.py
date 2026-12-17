@@ -121,7 +121,18 @@ async def _post_json(
         if attempt < retries:
             await asyncio.sleep(2 ** attempt)
 
-    raise AIUpstreamError("AI provider is unavailable.") from last_error
+    if isinstance(last_error, AIUpstreamError):
+        reason = str(last_error)
+    elif last_error is not None:
+        reason = type(last_error).__name__
+    else:
+        reason = "unknown"
+
+    raise AIUpstreamError(
+        "AI provider is unavailable "
+        f"(provider={settings.AI_PROVIDER.value}, "
+        f"model={settings.ai_model}, reason={reason})."
+    ) from last_error
 
 
 async def _call_ollama(
@@ -133,7 +144,10 @@ async def _call_ollama(
         "model": settings.ai_model,
         "prompt": prompt,
         "stream": False,
-        "options": {"temperature": 0.0},
+        "options": {
+            "temperature": 0.0,
+            "num_ctx": settings.OLLAMA_NUM_CTX,
+        },
     }
     if image_base64:
         payload["images"] = [image_base64]

@@ -4,6 +4,9 @@ A high-performance API for processing images and extracting text using Large Lan
 
 ## Features
 - **OCR Processing**: Extract text from images using state-of-the-art models.
+- **Multiple Upload & Batch**: Process several images in one request, each with its own result.
+- **Automatic Document Detection**: Classify the document type from the image before extraction, with manual override.
+- **Field Checklist**: Choose or uncheck preset fields in the web UI, plus optional custom fields.
 - **Multi-Tenant Support**: Securely manage multiple clients with unique API keys.
 - **Usage Tracking**: Monitor token consumption and model usage per tenant.
 - **Local & Cloud Ready**: Supports local Ollama and OpenAI-compatible cloud providers (OpenAI, Groq, OpenRouter, vLLM, LM Studio, etc.).
@@ -37,6 +40,7 @@ AI_PROVIDER=ollama
 # Ollama settings
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=qwen3-vl-ocr:8b
+OLLAMA_NUM_CTX=8192
 
 # OpenAI / OpenAI-compatible settings
 # OPENAI_BASE_URL=https://api.openai.com/v1
@@ -49,6 +53,7 @@ OLLAMA_MODEL=qwen3-vl-ocr:8b
 # AI_MAX_CONCURRENCY=4
 # AI_MAX_RETRIES=2
 # MAX_IMAGE_MB=5
+# MAX_FILES_PER_BATCH=10
 # RATE_LIMIT_PER_MINUTE=10
 # CREDITS_PER_REQUEST=1
 # DEFAULT_TENANT_CREDITS=100
@@ -75,10 +80,16 @@ OLLAMA_MODEL=qwen3-vl-ocr:8b
    ```
    `target_fields` also accepts a JSON array (e.g. `["invoice_number"]`). Responses use field names as JSON keys; missing fields are `null`.
 
-### Document presets
-`GET /v1/ocr/presets` lists built-in templates. Pass `document_type=<preset_id>` to `/process` to auto-use its fields and instructions (user-supplied `target_fields` override them).
+### Document detection
+`POST /v1/ocr/detect` accepts an image and returns the suggested `document_type`, `label`, `target_fields`, `instructions`, and `confidence`. In the web UI this runs automatically for each uploaded file; every file has its own document type selector and target field checklist that can still be changed or unchecked before processing.
 
-- **Keuangan & Multifinance**: `ktp`, `npwp`, `paspor`, `bpkb_stnk`, `invoice`, `kuitansi`, `mutasi_rekening`
+### Multiple upload / batch processing
+`POST /v1/ocr/process-batch` accepts repeated `files` fields. Provide per-file settings via an optional `items` JSON array (same order as `files`), where each entry can define its own `document_type`, `target_fields`, and `instructions`. Global form fields are used as fallback when an item omits them. It returns a `results` array containing each file name, request ID, document type, extracted data, model, and token usage. Limit defaults to 10 files per batch (`MAX_FILES_PER_BATCH`).
+
+### Document presets
+`GET /v1/ocr/presets` lists built-in templates. Pass `document_type=<preset_id>` to `/process` or `/process-batch` to auto-use its fields and instructions (user-supplied `target_fields` override them).
+
+- **Keuangan & Multifinance**: `ktp`, `kk`, `npwp`, `paspor`, `bpkb_stnk`, `invoice`, `kuitansi`, `mutasi_rekening`
 - **Operasional & Logistik**: `surat_jalan`, `label_pengiriman`, `plat_nomor`
 - **Hukum, HR & Arsip**: `kontrak`, `cv`, `sertifikat`, `formulir`, `arsip_dokumen`
 - **Aksesibilitas & Media**: `teks_cetak`
@@ -94,6 +105,7 @@ OLLAMA_MODEL=qwen3-vl-ocr:8b
    ollama pull qwen3-vl-ocr:8b
    ```
 2. Ensure `AI_PROVIDER=ollama` and `OLLAMA_BASE_URL` / `OLLAMA_MODEL` in `.env` point to your local instance.
+3. Keep `OLLAMA_NUM_CTX` moderate (default `8192`) to avoid loading the model's full context window and exhausting RAM/swap; increase it only if a document needs more tokens.
 
 ### OpenAI
 Set in `.env`:

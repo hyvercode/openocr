@@ -38,52 +38,25 @@
 
       <section class="section">
         <div class="section-head">
-          <h2>2. Document image</h2>
-          <span class="hint">JPEG, PNG or WEBP · max 5 MB</span>
+          <h2>2. Documents & fields</h2>
+          <span class="hint">JPEG, PNG or WEBP · max 5 MB · up to 10 files</span>
         </div>
 
-        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop an image">
-          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop images">
+          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
           <div class="drop-icon" aria-hidden="true">↑</div>
-          <p class="drop-title">Drop an image here or <span>browse</span></p>
-          <p class="drop-sub">The image is validated and stripped of metadata before processing.</p>
+          <p class="drop-title">Drop images here or <span>browse</span></p>
+          <p class="drop-sub">Multiple files supported. Each file gets its own auto-detected document type and field checklist.</p>
         </div>
 
-        <div id="preview" class="preview hidden">
-          <img id="preview-img" alt="Selected document preview" />
-          <div class="preview-info">
-            <div>
-              <p id="file-name" class="file-name"></p>
-              <p id="file-meta" class="file-meta"></p>
-            </div>
-            <button type="button" id="remove-file" class="btn ghost small">Remove</button>
-          </div>
-        </div>
+        <div id="file-list" class="file-list hidden"></div>
       </section>
 
       <section class="section">
         <div class="section-head">
-          <h2>3. Extraction</h2>
+          <h2>3. Extraction options</h2>
           <span class="hint">Optional fields</span>
         </div>
-
-        <label class="field">
-          <span>Document type</span>
-          <select id="document-type">
-            <option value="">General (custom fields)</option>
-          </select>
-          <small id="document-type-hint">Pilih preset untuk mengisi field otomatis, atau isi manual.</small>
-        </label>
-
-        <label class="field">
-          <span>Target fields</span>
-          <input
-            id="target-fields"
-            type="text"
-            placeholder="invoice_number, invoice_date, total_amount"
-          />
-          <small>Comma-separated names (letters, numbers, underscores). Leave empty to extract all text.</small>
-        </label>
 
         <label class="field">
           <span>Instructions</span>
@@ -141,12 +114,8 @@
         </div>
       </div>
 
-      <div class="meta-row">
-        <span class="meta-chip">Request <strong id="meta-request"></strong></span>
-        <span class="meta-chip">Model <strong id="meta-model"></strong></span>
-        <span class="meta-chip">Tokens <strong id="meta-tokens"></strong></span>
-        <span class="meta-chip">Time <strong id="meta-time"></strong></span>
-      </div>
+      <div id="results-summary" class="meta-row"></div>
+      <div id="results-container" class="results-container"></div>
 
       <div class="a11y-bar">
         <div class="a11y-group">
@@ -175,18 +144,6 @@
           </select>
           <button type="button" id="translate-btn" class="btn ghost small">Translate</button>
         </div>
-      </div>
-
-      <div class="table-wrap">
-        <table class="result-table">
-          <thead>
-            <tr>
-              <th>Field</th>
-              <th>Value</th>
-            </tr>
-          </thead>
-          <tbody id="result-body"></tbody>
-        </table>
       </div>
 
       <pre id="raw-json" class="raw-json hidden"></pre>

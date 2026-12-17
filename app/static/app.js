@@ -3,6 +3,7 @@
 
   var ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
   var MAX_BYTES = 5 * 1024 * 1024;
+  var MAX_FILES = 10;
   var STORAGE_KEY = "saas_ocr_api_key";
 
   var form = document.getElementById("ocr-form");
@@ -10,12 +11,7 @@
   var rememberKey = document.getElementById("remember-key");
   var dropZone = document.getElementById("drop-zone");
   var fileInput = document.getElementById("file-input");
-  var preview = document.getElementById("preview");
-  var previewImg = document.getElementById("preview-img");
-  var fileNameEl = document.getElementById("file-name");
-  var fileMetaEl = document.getElementById("file-meta");
-  var removeFileBtn = document.getElementById("remove-file");
-  var targetFieldsInput = document.getElementById("target-fields");
+  var fileList = document.getElementById("file-list");
   var instructionsInput = document.getElementById("instructions");
   var requestIdInput = document.getElementById("request-id");
   var errorBox = document.getElementById("error-box");
@@ -24,14 +20,11 @@
   var spinner = document.getElementById("spinner");
   var resetBtn = document.getElementById("reset-btn");
   var resultCard = document.getElementById("result-card");
-  var metaRequest = document.getElementById("meta-request");
-  var metaModel = document.getElementById("meta-model");
-  var metaTokens = document.getElementById("meta-tokens");
-  var resultBody = document.getElementById("result-body");
+  var resultsSummary = document.getElementById("results-summary");
+  var resultsContainer = document.getElementById("results-container");
   var rawJson = document.getElementById("raw-json");
   var toggleRawBtn = document.getElementById("toggle-raw");
   var copyJsonBtn = document.getElementById("copy-json");
-  var metaTime = document.getElementById("meta-time");
   var progressPanel = document.getElementById("progress-panel");
   var progressSpinner = document.getElementById("progress-spinner");
   var progressStatus = document.getElementById("progress-status");
@@ -40,8 +33,6 @@
   var stepItems = Array.prototype.slice.call(
     document.querySelectorAll(".steps li[data-step]")
   );
-  var documentTypeSelect = document.getElementById("document-type");
-  var documentTypeHint = document.getElementById("document-type-hint");
   var voiceLangSelect = document.getElementById("voice-lang");
   var speakBtn = document.getElementById("speak-btn");
   var stopSpeakBtn = document.getElementById("stop-speak-btn");
@@ -52,14 +43,16 @@
   var translateLangLabel = document.getElementById("translate-lang-label");
   var translateMeta = document.getElementById("translate-meta");
 
-  var selectedFile = null;
-  var previewUrl = null;
-  var lastResult = null;
+  var selectedFiles = [];
+  var nextFileId = 1;
+  var lastResults = [];
+  var lastPayload = null;
   var stepState = {};
   var progressTimer = null;
   var phaseTimers = [];
   var progressStart = 0;
   var lastElapsed = "";
+  var presetList = [];
   var presetsById = {};
   var translatedText = "";
   var speechSupported = !!(
@@ -110,7 +103,7 @@
     phaseTimers = [];
   }
 
-  function startProgress() {
+  function startProgress(fileCount) {
     clearProgressTimers();
     progressStart = Date.now();
     lastElapsed = "";
@@ -121,7 +114,10 @@
     progressElapsed.textContent = "0.0s";
     progressFill.style.width = "8%";
     progressSpinner.classList.remove("hidden");
-    progressStatus.textContent = "Processing document";
+    progressStatus.textContent =
+      fileCount > 1
+        ? "Processing " + fileCount + " documents"
+        : "Processing document";
     progressPanel.classList.remove("hidden");
 
     setStepState("prepare", "done");
@@ -134,7 +130,10 @@
         setStepState("validate", "done");
         setStepState("ocr", "active");
         progressFill.style.width = "55%";
-        progressStatus.textContent = "Running OCR model";
+        progressStatus.textContent =
+          fileCount > 1
+            ? "Running OCR model (" + fileCount + " documents)"
+            : "Running OCR model";
       }, 450)
     );
     phaseTimers.push(
@@ -192,24 +191,383 @@
       })
       .then(function (data) {
         if (!data || !Array.isArray(data.presets)) return;
-        var groups = {};
-        data.presets.forEach(function (preset) {
+        presetList = data.presets;
+        presetList.forEach(function (preset) {
           presetsById[preset.id] = preset;
-          if (!groups[preset.category]) {
-            var optgroup = document.createElement("optgroup");
-            optgroup.label = preset.category;
-            documentTypeSelect.appendChild(optgroup);
-            groups[preset.category] = optgroup;
-          }
-          var option = document.createElement("option");
-          option.value = preset.id;
-          option.textContent = preset.label;
-          groups[preset.category].appendChild(option);
         });
+        renderFileList();
       })
       .catch(function () {
         // Presets are optional; manual fields still work.
       });
+  }
+
+  function populateSelect(select, value, fallbackLabel) {
+    select.textContent = "";
+    var general = document.createElement("option");
+    general.value = "";
+    general.textContent = "General (custom fields)";
+    select.appendChild(general);
+
+    var groups = {};
+    presetList.forEach(function (preset) {
+      if (!groups[preset.category]) {
+        var optgroup = document.createElement("optgroup");
+        optgroup.label = preset.category;
+        select.appendChild(optgroup);
+        groups[preset.category] = optgroup;
+      }
+      var option = document.createElement("option");
+      option.value = preset.id;
+      option.textContent = preset.label;
+      groups[preset.category].appendChild(option);
+    });
+
+    if (value) {
+      var found = Array.prototype.some.call(select.options, function (option) {
+        return option.value === value;
+      });
+      if (!found) {
+        var fallbackOption = document.createElement("option");
+        fallbackOption.value = value;
+        fallbackOption.textContent = fallbackLabel || value;
+        select.appendChild(fallbackOption);
+      }
+    }
+    select.value = value || "";
+  }
+
+  function renderItemChecklist(item) {
+    var container = item.checklistEl;
+    if (!container) return;
+    container.textContent = "";
+
+    if (!item.checklistFields.length) {
+      var empty = document.createElement("span");
+      empty.className = "checklist-empty";
+      empty.textContent =
+        "No preset fields. Use Additional fields, or leave empty to extract all text.";
+      container.appendChild(empty);
+      if (item.checklistHintEl) {
+        item.checklistHintEl.textContent =
+          "Field tambahan bisa diisi manual di bawah.";
+      }
+      return;
+    }
+
+    item.checklistFields.forEach(function (field) {
+      var label = document.createElement("label");
+      label.className = "check-item";
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = field;
+      input.checked = item.checkedFields[field] !== false;
+      input.addEventListener("change", function () {
+        item.checkedFields[field] = input.checked;
+      });
+      var span = document.createElement("span");
+      span.textContent = field;
+      label.appendChild(input);
+      label.appendChild(span);
+      container.appendChild(label);
+    });
+    if (item.checklistHintEl) {
+      item.checklistHintEl.textContent =
+        "Centang atau uncheck field yang ingin diekstrak.";
+    }
+  }
+
+  function applyItemPreset(item, presetId, fallbackPreset, resetChecks) {
+    item.documentType = presetId || "";
+    var preset = presetsById[presetId] || fallbackPreset || null;
+    item.documentTypeLabel = preset ? preset.label : "";
+    var fields =
+      preset && Array.isArray(preset.target_fields)
+        ? preset.target_fields.slice()
+        : [];
+    item.checklistFields = fields;
+    if (resetChecks || !item.checkedFields) {
+      item.checkedFields = {};
+      fields.forEach(function (field) {
+        item.checkedFields[field] = true;
+      });
+    } else {
+      fields.forEach(function (field) {
+        if (!(field in item.checkedFields)) {
+          item.checkedFields[field] = true;
+        }
+      });
+    }
+    if (item.selectEl) {
+      populateSelect(item.selectEl, item.documentType, item.documentTypeLabel);
+    }
+    renderItemChecklist(item);
+  }
+
+  function updateDetectEl(item) {
+    if (!item.detectEl) return;
+    item.detectEl.textContent = item.detectText || "";
+    item.detectEl.classList.remove("hidden", "loading", "success", "error");
+    if (!item.detectText) {
+      item.detectEl.classList.add("hidden");
+      return;
+    }
+    if (item.detectKind) item.detectEl.classList.add(item.detectKind);
+  }
+
+  function setItemDetect(item, text, kind) {
+    item.detectText = text || "";
+    item.detectKind = kind || "";
+    updateDetectEl(item);
+  }
+
+  function detectItem(item) {
+    if (item.documentTypeManual) return;
+    var apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      setItemDetect(
+        item,
+        "Masukkan API key untuk auto-detect tipe dokumen.",
+        ""
+      );
+      return;
+    }
+
+    var token = ++item.detectToken;
+    setItemDetect(item, "Mendeteksi tipe dokumen…", "loading");
+
+    var formData = new FormData();
+    formData.append("file", item.file, item.file.name);
+
+    fetch("/v1/ocr/detect", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey },
+      body: formData
+    })
+      .then(parseResponse)
+      .then(function (payload) {
+        if (token !== item.detectToken) return;
+        if (item.documentTypeManual) return;
+        if (!payload || !payload.document_type) {
+          throw new Error("Deteksi tidak mengembalikan tipe dokumen.");
+        }
+        applyItemPreset(item, payload.document_type, payload, true);
+        var pct =
+          typeof payload.confidence === "number"
+            ? " (" + Math.round(payload.confidence * 100) + "%)"
+            : "";
+        setItemDetect(
+          item,
+          "Terdeteksi: " + (payload.label || payload.document_type) + pct,
+          "success"
+        );
+      })
+      .catch(function (error) {
+        if (token !== item.detectToken) return;
+        setItemDetect(
+          item,
+          "Auto-detect gagal: " + (error.message || "pilih tipe manual."),
+          "error"
+        );
+      });
+  }
+
+  function renderFileList() {
+    fileList.textContent = "";
+    if (!selectedFiles.length) {
+      fileList.classList.add("hidden");
+      return;
+    }
+    fileList.classList.remove("hidden");
+
+    selectedFiles.forEach(function (item) {
+      var card = document.createElement("div");
+      card.className = "file-item";
+      card.setAttribute("data-file-id", String(item.id));
+
+      var top = document.createElement("div");
+      top.className = "file-item-top";
+
+      var img = document.createElement("img");
+      img.src = item.previewUrl;
+      img.alt = item.file.name;
+
+      var info = document.createElement("div");
+      info.className = "file-item-info";
+      var name = document.createElement("p");
+      name.className = "file-name";
+      name.textContent = item.file.name;
+      var meta = document.createElement("p");
+      meta.className = "file-meta";
+      meta.textContent =
+        item.file.type + " · " + formatBytes(item.file.size);
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn ghost small";
+      remove.textContent = "Remove";
+      remove.setAttribute("data-file-id", String(item.id));
+
+      top.appendChild(img);
+      top.appendChild(info);
+      top.appendChild(remove);
+
+      var settings = document.createElement("div");
+      settings.className = "file-item-settings";
+
+      var typeField = document.createElement("label");
+      typeField.className = "field compact";
+      var typeSpan = document.createElement("span");
+      typeSpan.textContent = "Document type";
+      var select = document.createElement("select");
+      select.className = "file-doc-type";
+      typeField.appendChild(typeSpan);
+      typeField.appendChild(select);
+
+      var detectEl = document.createElement("p");
+      detectEl.className = "detect-status";
+
+      var fieldsField = document.createElement("div");
+      fieldsField.className = "field compact wide";
+      var fieldsSpan = document.createElement("span");
+      fieldsSpan.textContent = "Target fields";
+      var checklist = document.createElement("div");
+      checklist.className = "checklist";
+      var checklistHint = document.createElement("small");
+      fieldsField.appendChild(fieldsSpan);
+      fieldsField.appendChild(checklist);
+      fieldsField.appendChild(checklistHint);
+
+      var extraField = document.createElement("label");
+      extraField.className = "field compact";
+      var extraSpan = document.createElement("span");
+      extraSpan.textContent = "Additional fields";
+      var extraInput = document.createElement("input");
+      extraInput.type = "text";
+      extraInput.className = "file-extra-fields";
+      extraInput.placeholder = "custom_field_1, custom_field_2";
+      extraInput.value = item.extraFields || "";
+      extraInput.addEventListener("input", function () {
+        item.extraFields = extraInput.value;
+      });
+      extraField.appendChild(extraSpan);
+      extraField.appendChild(extraInput);
+
+      settings.appendChild(typeField);
+      settings.appendChild(detectEl);
+      settings.appendChild(fieldsField);
+      settings.appendChild(extraField);
+
+      card.appendChild(top);
+      card.appendChild(settings);
+      fileList.appendChild(card);
+
+      item.el = card;
+      item.selectEl = select;
+      item.detectEl = detectEl;
+      item.checklistEl = checklist;
+      item.checklistHintEl = checklistHint;
+      item.extraInputEl = extraInput;
+
+      populateSelect(select, item.documentType, item.documentTypeLabel);
+      renderItemChecklist(item);
+      updateDetectEl(item);
+
+      select.addEventListener("change", function () {
+        item.documentTypeManual = true;
+        item.detectToken++;
+        setItemDetect(item, "", "");
+        applyItemPreset(item, select.value, null, true);
+      });
+    });
+  }
+
+  function validateFile(file) {
+    if (ALLOWED_TYPES.indexOf(file.type) === -1) {
+      return "Unsupported file type. Please choose a JPEG, PNG or WEBP image.";
+    }
+    if (file.size > MAX_BYTES) {
+      return "File is larger than 5 MB. Please choose a smaller image.";
+    }
+    return null;
+  }
+
+  function addFiles(fileListObject) {
+    var files = Array.prototype.slice.call(fileListObject || []);
+    if (!files.length) return;
+
+    hideError();
+    var errors = [];
+    var added = [];
+    files.forEach(function (file) {
+      if (selectedFiles.length >= MAX_FILES) {
+        errors.push("Maximum " + MAX_FILES + " files per batch.");
+        return;
+      }
+      var error = validateFile(file);
+      if (error) {
+        errors.push(file.name + ": " + error);
+        return;
+      }
+      var duplicate = selectedFiles.some(function (item) {
+        return (
+          item.file.name === file.name &&
+          item.file.size === file.size &&
+          item.file.lastModified === file.lastModified
+        );
+      });
+      if (duplicate) return;
+
+      var item = {
+        id: nextFileId++,
+        file: file,
+        previewUrl: URL.createObjectURL(file),
+        documentType: "",
+        documentTypeLabel: "",
+        documentTypeManual: false,
+        detectToken: 0,
+        detectText: "",
+        detectKind: "",
+        checklistFields: [],
+        checkedFields: {},
+        extraFields: ""
+      };
+      selectedFiles.push(item);
+      added.push(item);
+    });
+
+    if (errors.length) {
+      showError(errors.join("\n"));
+    }
+    renderFileList();
+    added.forEach(function (item) {
+      detectItem(item);
+    });
+  }
+
+  function removeFile(id) {
+    var index = -1;
+    selectedFiles.forEach(function (item, idx) {
+      if (item.id === id) index = idx;
+    });
+    if (index === -1) return;
+    var item = selectedFiles[index];
+    item.detectToken++;
+    URL.revokeObjectURL(item.previewUrl);
+    selectedFiles.splice(index, 1);
+    renderFileList();
+  }
+
+  function clearSelectedFiles() {
+    selectedFiles.forEach(function (item) {
+      item.detectToken++;
+      URL.revokeObjectURL(item.previewUrl);
+    });
+    selectedFiles = [];
+    renderFileList();
+    fileInput.value = "";
   }
 
   function resultToText(payload) {
@@ -231,6 +589,18 @@
       return lines.join("\n");
     }
     return JSON.stringify(data, null, 2);
+  }
+
+  function resultsToText(results) {
+    return results
+      .map(function (item) {
+        var text = resultToText(item);
+        if (!text) return "";
+        var label = item.filename || item.request_id || "Document";
+        return results.length > 1 ? label + "\n" + text : text;
+      })
+      .filter(Boolean)
+      .join("\n\n");
   }
 
   function speakText(text) {
@@ -272,42 +642,6 @@
     submitLabel.textContent = isLoading ? "Processing…" : "Extract fields";
   }
 
-  function setSelectedFile(file) {
-    if (!file) return;
-
-    if (ALLOWED_TYPES.indexOf(file.type) === -1) {
-      showError("Unsupported file type. Please choose a JPEG, PNG or WEBP image.");
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      showError("File is larger than 5 MB. Please choose a smaller image.");
-      return;
-    }
-
-    selectedFile = file;
-
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = URL.createObjectURL(file);
-    previewImg.src = previewUrl;
-    fileNameEl.textContent = file.name;
-    fileMetaEl.textContent = file.type + " · " + formatBytes(file.size);
-    preview.classList.remove("hidden");
-    dropZone.classList.add("hidden");
-    hideError();
-  }
-
-  function clearSelectedFile() {
-    selectedFile = null;
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      previewUrl = null;
-    }
-    previewImg.removeAttribute("src");
-    preview.classList.add("hidden");
-    dropZone.classList.remove("hidden");
-    fileInput.value = "";
-  }
-
   function extractErrorDetail(status, payload) {
     if (payload && typeof payload === "object") {
       if (typeof payload.detail === "string") {
@@ -337,6 +671,20 @@
     return status + ": " + (fallback[status] || "Request failed.");
   }
 
+  function parseResponse(response) {
+    return response
+      .json()
+      .catch(function () {
+        return null;
+      })
+      .then(function (payload) {
+        if (!response.ok) {
+          throw new Error(extractErrorDetail(response.status, payload));
+        }
+        return payload;
+      });
+  }
+
   function addCell(row, value, className) {
     var cell = document.createElement("td");
     if (className) cell.className = className;
@@ -344,25 +692,35 @@
     row.appendChild(cell);
   }
 
-  function renderResult(payload) {
-    lastResult = payload;
-    translatedText = "";
-    stopSpeaking();
-    translatePanel.classList.add("hidden");
-    translateOutput.textContent = "";
-    translateLangLabel.textContent = "";
-    translateMeta.textContent = "";
+  function addMetaChip(container, label, value) {
+    var chip = document.createElement("span");
+    chip.className = "meta-chip";
+    chip.appendChild(document.createTextNode(label + " "));
+    var strong = document.createElement("strong");
+    strong.textContent = value;
+    chip.appendChild(strong);
+    container.appendChild(chip);
+  }
 
-    metaRequest.textContent = payload.request_id || "—";
-    metaModel.textContent = payload.model || "—";
-    metaTokens.textContent =
-      typeof payload.tokens_used === "number" ? String(payload.tokens_used) : "—";
-    metaTime.textContent = lastElapsed || "—";
+  function buildResultTable(data) {
+    var wrap = document.createElement("div");
+    wrap.className = "table-wrap";
 
-    resultBody.textContent = "";
-    var data = payload.data;
+    var table = document.createElement("table");
+    table.className = "result-table";
+    var thead = document.createElement("thead");
+    var headRow = document.createElement("tr");
+    var thField = document.createElement("th");
+    thField.textContent = "Field";
+    var thValue = document.createElement("th");
+    thValue.textContent = "Value";
+    headRow.appendChild(thField);
+    headRow.appendChild(thValue);
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var tbody = document.createElement("tbody");
     var entries = [];
-
     if (data && typeof data === "object" && !Array.isArray(data)) {
       entries = Object.keys(data).map(function (key) {
         return [key, data[key]];
@@ -375,7 +733,7 @@
       var emptyRow = document.createElement("tr");
       addCell(emptyRow, "—", "null");
       addCell(emptyRow, "No fields returned.", "null");
-      resultBody.appendChild(emptyRow);
+      tbody.appendChild(emptyRow);
     } else {
       entries.forEach(function (entry) {
         var key = entry[0];
@@ -389,9 +747,76 @@
         } else {
           addCell(row, JSON.stringify(value, null, 2));
         }
-        resultBody.appendChild(row);
+        tbody.appendChild(row);
       });
     }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  function renderResults(payload) {
+    lastPayload = payload;
+    var results = Array.isArray(payload.results) ? payload.results : [payload];
+    lastResults = results;
+    translatedText = "";
+    stopSpeaking();
+    translatePanel.classList.add("hidden");
+    translateOutput.textContent = "";
+    translateLangLabel.textContent = "";
+    translateMeta.textContent = "";
+
+    resultsSummary.textContent = "";
+    resultsContainer.textContent = "";
+
+    var totalTokens = results.reduce(function (sum, item) {
+      return sum + (typeof item.tokens_used === "number" ? item.tokens_used : 0);
+    }, 0);
+
+    addMetaChip(resultsSummary, "Documents", String(results.length));
+    if (payload.document_type) {
+      addMetaChip(resultsSummary, "Type", payload.document_type);
+    }
+    var model = payload.model || (results[0] && results[0].model) || "—";
+    addMetaChip(resultsSummary, "Model", model);
+    addMetaChip(resultsSummary, "Tokens", String(totalTokens));
+    addMetaChip(resultsSummary, "Time", lastElapsed || "—");
+
+    results.forEach(function (item) {
+      var block = document.createElement("div");
+      block.className = "result-item";
+
+      var head = document.createElement("div");
+      head.className = "result-item-head";
+
+      var info = document.createElement("div");
+      var title = document.createElement("p");
+      title.className = "file-name";
+      title.textContent = item.filename || item.request_id || "Result";
+      var sub = document.createElement("p");
+      sub.className = "file-meta";
+      var subParts = [];
+      if (item.request_id) subParts.push("Request " + item.request_id);
+      if (item.document_type) subParts.push(item.document_type);
+      sub.textContent = subParts.join(" · ");
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      var meta = document.createElement("div");
+      meta.className = "meta-row";
+      addMetaChip(meta, "Model", item.model || "—");
+      addMetaChip(
+        meta,
+        "Tokens",
+        typeof item.tokens_used === "number" ? String(item.tokens_used) : "—"
+      );
+
+      head.appendChild(info);
+      head.appendChild(meta);
+      block.appendChild(head);
+      block.appendChild(buildResultTable(item.data));
+      resultsContainer.appendChild(block);
+    });
 
     rawJson.textContent = JSON.stringify(payload, null, 2);
     rawJson.classList.add("hidden");
@@ -401,10 +826,47 @@
     resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function parseTargetFields(raw) {
-    var trimmed = raw.trim();
-    if (!trimmed) return "";
-    return trimmed;
+  function parseFieldList(raw) {
+    if (!raw) return [];
+    return raw
+      .split(",")
+      .map(function (part) {
+        return part.trim();
+      })
+      .filter(Boolean);
+  }
+
+  function collectItemFields(item) {
+    var fields = [];
+    var seen = {};
+    function add(name) {
+      if (!name || seen[name]) return;
+      seen[name] = true;
+      fields.push(name);
+    }
+    item.checklistFields.forEach(function (field) {
+      if (item.checkedFields[field] !== false) add(field);
+    });
+    parseFieldList(item.extraFields || "").forEach(add);
+    return fields;
+  }
+
+  function storeApiKey(apiKey) {
+    if (rememberKey.checked) {
+      localStorage.setItem(STORAGE_KEY, apiKey);
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }
+
+  function autoDetectMissing() {
+    var apiKey = apiKeyInput.value.trim();
+    if (!apiKey) return;
+    selectedFiles.forEach(function (item) {
+      if (!item.documentType && !item.documentTypeManual) {
+        detectItem(item);
+      }
+    });
   }
 
   form.addEventListener("submit", function (event) {
@@ -417,8 +879,8 @@
       apiKeyInput.focus();
       return;
     }
-    if (!selectedFile) {
-      showError("Please choose a document image first.");
+    if (!selectedFiles.length) {
+      showError("Please choose at least one document image first.");
       dropZone.focus();
       return;
     }
@@ -428,43 +890,34 @@
 
     var formData = new FormData();
     formData.append("request_id", requestId);
-    formData.append("file", selectedFile, selectedFile.name);
+    selectedFiles.forEach(function (item) {
+      formData.append("files", item.file, item.file.name);
+    });
 
-    var fields = parseTargetFields(targetFieldsInput.value);
-    if (fields) formData.append("target_fields", fields);
+    var items = selectedFiles.map(function (item) {
+      return {
+        document_type: item.documentType || "",
+        target_fields: collectItemFields(item)
+      };
+    });
+    formData.append("items", JSON.stringify(items));
 
     var instructions = instructionsInput.value.trim();
     if (instructions) formData.append("instructions", instructions);
 
     setLoading(true);
-    startProgress();
+    startProgress(selectedFiles.length);
 
-    fetch("/v1/ocr/process", {
+    fetch("/v1/ocr/process-batch", {
       method: "POST",
       headers: { Authorization: "Bearer " + apiKey },
       body: formData
     })
-      .then(function (response) {
-        return response
-          .json()
-          .catch(function () {
-            return null;
-          })
-          .then(function (payload) {
-            if (!response.ok) {
-              throw new Error(extractErrorDetail(response.status, payload));
-            }
-            return payload;
-          });
-      })
+      .then(parseResponse)
       .then(function (payload) {
-        if (rememberKey.checked) {
-          localStorage.setItem(STORAGE_KEY, apiKey);
-        } else {
-          localStorage.removeItem(STORAGE_KEY);
-        }
+        storeApiKey(apiKey);
         finishProgress(true);
-        renderResult(payload);
+        renderResults(payload);
         requestIdInput.value = generateRequestId();
       })
       .catch(function (error) {
@@ -476,21 +929,11 @@
       });
   });
 
-  documentTypeSelect.addEventListener("change", function () {
-    var preset = presetsById[documentTypeSelect.value];
-    if (preset) {
-      targetFieldsInput.value = preset.target_fields.join(", ");
-      documentTypeHint.textContent = preset.description;
-    } else {
-      targetFieldsInput.value = "";
-      documentTypeHint.textContent =
-        "Pilih preset untuk mengisi field otomatis, atau isi manual.";
-    }
-  });
+  apiKeyInput.addEventListener("change", autoDetectMissing);
 
   if (speechSupported) {
     speakBtn.addEventListener("click", function () {
-      var text = translatedText || resultToText(lastResult);
+      var text = translatedText || resultsToText(lastResults);
       if (text) speakText(text);
     });
     stopSpeakBtn.addEventListener("click", stopSpeaking);
@@ -500,7 +943,7 @@
   }
 
   translateBtn.addEventListener("click", function () {
-    if (!lastResult) return;
+    if (!lastResults.length) return;
 
     var apiKey = apiKeyInput.value.trim();
     if (!apiKey) {
@@ -509,7 +952,7 @@
       return;
     }
 
-    var text = resultToText(lastResult);
+    var text = resultsToText(lastResults);
     if (!text) {
       showError("There is no OCR text to translate.");
       return;
@@ -531,25 +974,9 @@
         target_language: translateLangSelect.value
       })
     })
-      .then(function (response) {
-        return response
-          .json()
-          .catch(function () {
-            return null;
-          })
-          .then(function (payload) {
-            if (!response.ok) {
-              throw new Error(extractErrorDetail(response.status, payload));
-            }
-            return payload;
-          });
-      })
+      .then(parseResponse)
       .then(function (payload) {
-        if (rememberKey.checked) {
-          localStorage.setItem(STORAGE_KEY, apiKey);
-        } else {
-          localStorage.removeItem(STORAGE_KEY);
-        }
+        storeApiKey(apiKey);
         translatedText = payload.translated_text || "";
         translateLangLabel.textContent =
           "→ " + (payload.target_language || translateLangSelect.value);
@@ -583,7 +1010,8 @@
   });
 
   fileInput.addEventListener("change", function () {
-    setSelectedFile(fileInput.files && fileInput.files[0]);
+    addFiles(fileInput.files);
+    fileInput.value = "";
   });
 
   ["dragenter", "dragover"].forEach(function (name) {
@@ -603,11 +1031,17 @@
   dropZone.addEventListener("drop", function (event) {
     var files = event.dataTransfer && event.dataTransfer.files;
     if (files && files.length > 0) {
-      setSelectedFile(files[0]);
+      addFiles(files);
     }
   });
 
-  removeFileBtn.addEventListener("click", clearSelectedFile);
+  fileList.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.getAttribute) return;
+    var id = target.getAttribute("data-file-id");
+    if (id === null) return;
+    removeFile(parseInt(id, 10));
+  });
 
   toggleRawBtn.addEventListener("click", function () {
     var isHidden = rawJson.classList.toggle("hidden");
@@ -615,8 +1049,8 @@
   });
 
   copyJsonBtn.addEventListener("click", function () {
-    if (!lastResult) return;
-    var text = JSON.stringify(lastResult, null, 2);
+    if (!lastPayload) return;
+    var text = JSON.stringify(lastPayload, null, 2);
 
     function onCopied() {
       var original = copyJsonBtn.textContent;
@@ -648,8 +1082,7 @@
   });
 
   resetBtn.addEventListener("click", function () {
-    clearSelectedFile();
-    targetFieldsInput.value = "";
+    clearSelectedFiles();
     instructionsInput.value = "";
     requestIdInput.value = generateRequestId();
     resultCard.classList.add("hidden");
@@ -658,10 +1091,8 @@
     translatedText = "";
     stopSpeaking();
     hideProgress();
-    lastResult = null;
-    documentTypeSelect.value = "";
-    documentTypeHint.textContent =
-      "Pilih preset untuk mengisi field otomatis, atau isi manual.";
+    lastResults = [];
+    lastPayload = null;
     hideError();
   });
 

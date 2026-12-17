@@ -48,6 +48,32 @@ PRESETS: Dict[str, OcrPreset] = {
             "printed."
         ),
     ),
+    "kk": OcrPreset(
+        id="kk",
+        label="KK (Kartu Keluarga)",
+        category=KEUANGAN,
+        description="Kartu Keluarga Indonesia untuk verifikasi data kependudukan dan anggota keluarga.",
+        target_fields=[
+            "nomor_kk",
+            "nama_kepala_keluarga",
+            "alamat",
+            "rt_rw",
+            "kelurahan",
+            "kecamatan",
+            "kabupaten_kota",
+            "provinsi",
+            "kode_pos",
+            "tanggal_terbit",
+            "anggota_keluarga",
+        ],
+        instructions=(
+            "The document is an Indonesian Kartu Keluarga (KK). Copy the 16-digit "
+            "nomor_kk exactly. Return anggota_keluarga as an array of objects with "
+            "keys nik, nama, jenis_kelamin, tanggal_lahir, agama, pendidikan, "
+            "pekerjaan, status_perkawinan, and status_hubungan_keluarga. Copy each "
+            "16-digit NIK exactly and use YYYY-MM-DD for dates."
+        ),
+    ),
     "npwp": OcrPreset(
         id="npwp",
         label="NPWP",
@@ -344,6 +370,7 @@ PRESETS: Dict[str, OcrPreset] = {
 
 PRESET_ORDER = [
     "ktp",
+    "kk",
     "npwp",
     "paspor",
     "bpkb_stnk",

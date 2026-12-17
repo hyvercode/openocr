@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SaaS OCR — Document Extraction</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <div class="hero-badge">SaaS OCR API</div>
+      <h1>Extract structured data from any document</h1>
+      <p>Upload an image, choose the fields you need, and let the OCR model return clean JSON.</p>
+    </header>
+
+    <form id="ocr-form" class="card" novalidate>
+      <section class="section">
+        <div class="section-head">
+          <h2>1. Authenticate</h2>
+          <span class="hint">Bearer API key</span>
+        </div>
+        <label class="field">
+          <span>API key</span>
+          <input
+            id="api-key"
+            type="password"
+            autocomplete="off"
+            placeholder="Paste the key printed by create_tenant.py"
+            required
+          />
+        </label>
+        <label class="checkbox">
+          <input id="remember-key" type="checkbox" />
+          <span>Remember key in this browser</span>
+        </label>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>2. Document image</h2>
+          <span class="hint">JPEG, PNG or WEBP · max 5 MB</span>
+        </div>
+
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop an image">
+          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+          <div class="drop-icon" aria-hidden="true">↑</div>
+          <p class="drop-title">Drop an image here or <span>browse</span></p>
+          <p class="drop-sub">The image is validated and stripped of metadata before processing.</p>
+        </div>
+
+        <div id="preview" class="preview hidden">
+          <img id="preview-img" alt="Selected document preview" />
+          <div class="preview-info">
+            <div>
+              <p id="file-name" class="file-name"></p>
+              <p id="file-meta" class="file-meta"></p>
+            </div>
+            <button type="button" id="remove-file" class="btn ghost small">Remove</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>3. Extraction</h2>
+          <span class="hint">Optional fields</span>
+        </div>
+
+        <label class="field">
+          <span>Target fields</span>
+          <input
+            id="target-fields"
+            type="text"
+            placeholder="invoice_number, invoice_date, total_amount"
+          />
+          <small>Comma-separated names (letters, numbers, underscores). Leave empty to extract all text.</small>
+        </label>
+
+        <label class="field">
+          <span>Instructions</span>
+          <textarea
+            id="instructions"
+            rows="3"
+            maxlength="2000"
+            placeholder="e.g. Amounts are in IDR. Use YYYY-MM-DD for dates."
+          ></textarea>
+        </label>
+
+        <label class="field">
+          <span>Request ID</span>
+          <input id="request-id" type="text" maxlength="128" />
+          <small>Unique identifier echoed back in the response.</small>
+        </label>
+      </section>
+
+      <div id="progress-panel" class="progress hidden" aria-live="polite">
+        <div class="progress-head">
+          <span class="progress-title">
+            <span id="progress-spinner" class="spinner" aria-hidden="true"></span>
+            <span id="progress-status">Processing document</span>
+          </span>
+          <span id="progress-elapsed" class="progress-elapsed">0.0s</span>
+        </div>
+        <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <ol class="steps">
+          <li data-step="prepare"><span class="step-dot"></span><span>Preparing request</span></li>
+          <li data-step="validate"><span class="step-dot"></span><span>Uploading, validating image &amp; quota</span></li>
+          <li data-step="ocr"><span class="step-dot"></span><span>Running OCR model</span></li>
+          <li data-step="parse"><span class="step-dot"></span><span>Parsing result &amp; saving usage</span></li>
+        </ol>
+      </div>
+
+      <div id="error-box" class="alert error hidden" role="alert" aria-live="assertive"></div>
+
+      <div class="actions">
+        <button type="submit" id="submit-btn" class="btn primary">
+          <span id="spinner" class="spinner hidden" aria-hidden="true"></span>
+          <span id="submit-label">Extract fields</span>
+        </button>
+        <button type="button" id="reset-btn" class="btn ghost">Reset</button>
+      </div>
+    </form>
+
+    <section id="result-card" class="card result hidden" aria-live="polite">
+      <div class="section-head">
+        <h2>Result</h2>
+        <div class="result-actions">
+          <button type="button" id="toggle-raw" class="btn ghost small">Show JSON</button>
+          <button type="button" id="copy-json" class="btn ghost small">Copy JSON</button>
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <span class="meta-chip">Request <strong id="meta-request"></strong></span>
+        <span class="meta-chip">Model <strong id="meta-model"></strong></span>
+        <span class="meta-chip">Tokens <strong id="meta-tokens"></strong></span>
+        <span class="meta-chip">Time <strong id="meta-time"></strong></span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="result-table">
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody id="result-body"></tbody>
+        </table>
+      </div>
+
+      <pre id="raw-json" class="raw-json hidden"></pre>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

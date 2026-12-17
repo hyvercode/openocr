@@ -1,38 +1,50 @@
-import io
 import base64
-from typing import Tuple
-from PIL import Image, ImageOps
-import mimetypes
+import io
 
-# Allowed MIME types
-ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"]
-MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+from PIL import Image, ImageOps, UnidentifiedImageError
 
-def validate_and_process_image(file_content: bytes) -> Tuple[str, str]:
-    """
-    Validates, strips metadata, and returns base64 encoded image.
-    Returns (success_bool, message/data).
-    """
-    if len(file_content) > MAX_FILE_SIZE:
-        return False, "File size exceeds 5MB limit."
+from app.core.config import settings
 
-    # Validate MIME type using magic bytes via Pillow
+ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+
+
+class ImageValidationError(Exception):
+    pass
+
+
+def validate_and_process_image(file_content: bytes) -> str:
+    if not file_content:
+        raise ImageValidationError("Empty image file.")
+
+    if len(file_content) > settings.max_image_bytes:
+        raise ImageValidationError(
+            f"File size exceeds {settings.MAX_IMAGE_MB:g}MB limit."
+        )
+
     try:
         with Image.open(io.BytesIO(file_content)) as img:
-            format_type = img.format.lower()
-            if format_type not in ["jpeg", "png", "webp"]:
-                return False, f"Unsupported image format: {format_type}"
-            
-            # Strip EXIF metadata by creating a new image object
-            # This ensures zero-retention as we don't save to disk
-            processed_img = ImageOps.exif_transpose(img)
-            
-            # Save to memory buffer
+            image_format = (img.format or "").upper()
+            if image_format not in ALLOWED_FORMATS:
+                raise ImageValidationError(
+                    f"Unsupported image format: {img.format or 'unknown'}. "
+                    f"Allowed: {', '.join(sorted(ALLOWED_FORMATS))}."
+                )
+
+            if img.width * img.height > settings.MAX_IMAGE_PIXELS:
+                raise ImageValidationError("Image resolution is too large.")
+
+            img.load()
+            processed = ImageOps.exif_transpose(img)
+
+            if image_format == "JPEG" and processed.mode not in ("RGB", "L"):
+                processed = processed.convert("RGB")
+
             buffer = io.BytesIO()
-            # Use the original format to save
-            processed_img.save(buffer, format=format_type)
-            
-            encoded_string = base64.b64encode(buffer.getvalue()).decode("utf-8")
-            return True, encoded_string
-    except Exception as e:
-        return False, f"Image processing failed: {str(e)}"
+            processed.save(buffer, format=image_format)
+            return base64.b64encode(buffer.getvalue()).decode("ascii")
+    except ImageValidationError:
+        raise
+    except UnidentifiedImageError as exc:
+        raise ImageValidationError("Unsupported or corrupt image file.") from exc
+    except (OSError, ValueError) as exc:
+        raise ImageValidationError("Failed to process image.") from exc

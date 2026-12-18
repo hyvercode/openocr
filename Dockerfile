@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends antiword \
+    && apt-get install -y --no-install-recommends antiword fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 RUN addgroup --system appuser \

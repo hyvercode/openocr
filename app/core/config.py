@@ -31,9 +31,9 @@ class Settings(BaseSettings):
 
     OLLAMA_BASE_URL: str = Field(default="http://127.0.0.1:11434")
     OLLAMA_MODEL: str = Field(default="qwen3-vl:8b")
-    OLLAMA_NUM_CTX: int = Field(default=16384, gt=0)
-    OLLAMA_NUM_PREDICT: int = Field(default=8192, gt=0)
-    OLLAMA_TIMEOUT_SECONDS: float = Field(default=300.0, gt=0)
+    OLLAMA_NUM_CTX: int = Field(default=32768, gt=0)
+    OLLAMA_NUM_PREDICT: int = Field(default=16384, gt=0)
+    OLLAMA_TIMEOUT_SECONDS: float = Field(default=1800.0, gt=0)
     OLLAMA_MAX_CONCURRENCY: int = Field(default=1, gt=0)
     OLLAMA_MAX_RETRIES: int = Field(default=2, ge=0, le=5)
 

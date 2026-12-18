@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import zipfile
 from dataclasses import dataclass, field
 from typing import List, Optional
@@ -14,6 +15,7 @@ import fitz
 import xlrd
 from docx import Document
 from openpyxl import load_workbook
+from PIL import Image, ImageDraw, ImageFont
 
 from app.core.config import settings
 from app.services.image_guard import (
@@ -63,6 +65,64 @@ def _truncate_text(text: str) -> str:
     if len(text) <= limit:
         return text
     return text[:limit] + "\n...[content truncated]"
+
+
+def _load_font(size: int) -> ImageFont.ImageFont:
+    font_paths = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/Menlo.ttc",
+    )
+    for path in font_paths:
+        try:
+            return ImageFont.truetype(path, size=size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def _render_text_pages(text: str) -> List[str]:
+    wrapped: List[str] = []
+    for raw_line in text.splitlines():
+        line = raw_line.replace("\t", "  ").rstrip()
+        if not line.strip():
+            wrapped.append("")
+            continue
+        parts = textwrap.wrap(
+            line,
+            width=90,
+            replace_whitespace=False,
+            drop_whitespace=False,
+            break_long_words=True,
+            break_on_hyphens=False,
+        )
+        wrapped.extend(parts or [""])
+
+    width, height = 1600, 2200
+    margin, font_size, line_height = 70, 26, 34
+    max_lines = (height - margin * 2) // line_height
+    font = _load_font(font_size)
+
+    images: List[str] = []
+    if not wrapped:
+        wrapped = [""]
+    for start in range(0, len(wrapped), max_lines):
+        page_lines = wrapped[start : start + max_lines]
+        image = Image.new("RGB", (width, height), "white")
+        draw = ImageDraw.Draw(image)
+        y = margin
+        for line in page_lines:
+            if line:
+                draw.text((margin, y), line, fill="black", font=font)
+            y += line_height
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        images.append(base64.b64encode(buffer.getvalue()).decode("ascii"))
+    return images
 
 
 def _looks_like_image(content: bytes) -> bool:
@@ -117,7 +177,10 @@ def _load_docx(content: bytes) -> ProcessedDocument:
     text = _truncate_text("\n".join(parts).strip())
     if not text:
         raise DocumentValidationError("Word document contains no text.")
-    return ProcessedDocument(kind="document", text=text)
+    return ProcessedDocument(
+        kind="document",
+        images_base64=_render_text_pages(text),
+    )
 
 
 def _load_doc(content: bytes) -> ProcessedDocument:
@@ -166,7 +229,10 @@ def _load_doc(content: bytes) -> ProcessedDocument:
     text = _truncate_text(text.strip())
     if not text:
         raise DocumentValidationError("Word document contains no text.")
-    return ProcessedDocument(kind="document", text=text)
+    return ProcessedDocument(
+        kind="document",
+        images_base64=_render_text_pages(text),
+    )
 
 
 def _load_pdf(content: bytes) -> ProcessedDocument:
@@ -193,17 +259,8 @@ def _load_pdf(content: bytes) -> ProcessedDocument:
                 f"Maximum is {settings.MAX_PDF_PAGES}."
             )
 
-        text_parts: List[str] = []
         images: List[str] = []
-        for index, page in enumerate(document, start=1):
-            page_text = page.get_text("text").strip()
-            if len(page_text) >= 40:
-                if document.page_count > 1:
-                    text_parts.append(f"--- Page {index} ---\n{page_text}")
-                else:
-                    text_parts.append(page_text)
-                continue
-
+        for page in document:
             pixmap = page.get_pixmap(
                 dpi=settings.PDF_RENDER_DPI,
                 alpha=False,
@@ -211,11 +268,10 @@ def _load_pdf(content: bytes) -> ProcessedDocument:
             image_bytes = pixmap.tobytes("jpeg", jpg_quality=85)
             images.append(base64.b64encode(image_bytes).decode("ascii"))
 
-        if not text_parts and not images:
+        if not images:
             raise DocumentValidationError("PDF contains no extractable content.")
 
-        text = _truncate_text("\n\n".join(text_parts)) if text_parts else None
-        return ProcessedDocument(kind="pdf", images_base64=images, text=text)
+        return ProcessedDocument(kind="pdf", images_base64=images)
     finally:
         document.close()
 
@@ -258,7 +314,10 @@ def _load_xlsx(content: bytes) -> ProcessedDocument:
     text = _truncate_text("\n".join(lines).strip())
     if not text:
         raise DocumentValidationError("Excel file contains no data.")
-    return ProcessedDocument(kind="spreadsheet", text=text)
+    return ProcessedDocument(
+        kind="spreadsheet",
+        images_base64=_render_text_pages(text),
+    )
 
 
 def _load_xls(content: bytes) -> ProcessedDocument:
@@ -298,7 +357,10 @@ def _load_xls(content: bytes) -> ProcessedDocument:
     text = _truncate_text("\n".join(lines).strip())
     if not text:
         raise DocumentValidationError("Excel file contains no data.")
-    return ProcessedDocument(kind="spreadsheet", text=text)
+    return ProcessedDocument(
+        kind="spreadsheet",
+        images_base64=_render_text_pages(text),
+    )
 
 
 def _load_csv(content: bytes) -> ProcessedDocument:
@@ -324,7 +386,10 @@ def _load_csv(content: bytes) -> ProcessedDocument:
     text = _truncate_text("\n".join(lines).strip())
     if not text:
         raise DocumentValidationError("CSV file contains no data.")
-    return ProcessedDocument(kind="spreadsheet", text=text)
+    return ProcessedDocument(
+        kind="spreadsheet",
+        images_base64=_render_text_pages(text),
+    )
 
 
 def load_document(

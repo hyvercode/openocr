@@ -40,8 +40,8 @@ AI_PROVIDER=ollama
 # Ollama settings
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=qwen3-vl:8b
-OLLAMA_NUM_CTX=16384
-OLLAMA_NUM_PREDICT=8192
+OLLAMA_NUM_CTX=32768
+OLLAMA_NUM_PREDICT=16384
 
 # OpenAI / OpenAI-compatible settings
 # OPENAI_BASE_URL=https://api.openai.com/v1
@@ -53,7 +53,7 @@ ADMIN_API_KEY=change-me-to-a-long-random-string
 
 # Optional overrides:
 # AI_MODEL=
-# AI_TIMEOUT_SECONDS=300
+# AI_TIMEOUT_SECONDS=1800
 # AI_MAX_CONCURRENCY=1
 # AI_MAX_RETRIES=2
 # MAX_IMAGE_MB=5
@@ -120,7 +120,7 @@ Supported uploads: JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS, and CSV. PDF text
    ollama pull qwen3-vl:8b
    ```
 2. Ensure `AI_PROVIDER=ollama` and `OLLAMA_BASE_URL` / `OLLAMA_MODEL` in `.env` point to your local instance.
-3. Keep `OLLAMA_NUM_CTX` moderate (default `16384`) to avoid loading the model's full context window and exhausting RAM/swap; increase it only if a document needs more tokens. `OLLAMA_NUM_PREDICT` defaults to `8192` because thinking models can exhaust a smaller token budget before emitting the final response.
+3. Keep `OLLAMA_NUM_CTX` moderate (default `32768`) to avoid loading the model's full context window and exhausting RAM/swap; increase it only if a document needs more tokens. `OLLAMA_NUM_PREDICT` defaults to `16384` because thinking models can exhaust a smaller token budget before emitting the final response.
 
 ### OpenAI
 Set in `.env`:

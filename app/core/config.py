@@ -16,7 +16,7 @@ class AIProvider(str, Enum):
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "SaaS OCR API"
+    PROJECT_NAME: str = "OPEN OCR API"
     API_V1_PREFIX: str = "/v1"
 
     DATABASE_TYPE: DatabaseType = Field(default=DatabaseType.SQL)

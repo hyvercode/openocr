@@ -1,4 +1,4 @@
-# Saas OCR API
+# OPEN OCR API
 
 A high-performance API for processing images and extracting text using Large Language Models (LLMs).
 
@@ -20,8 +20,8 @@ A high-performance API for processing images and extracting text using Large Lan
 ## Installation
 1. Clone the repository:
    ```bash
-   git clone https://github.com/anomalyco/saas-ocr-api.git
-   cd saas-ocr-api
+   git clone https://github.com/anomalyco/open-ocr-api.git
+   cd open-ocr-api
    ```
 2. Install dependencies:
    ```bash

@@ -5,7 +5,7 @@
   var ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf|docx?|xlsx|xlsm|xls|csv)$/i;
   var MAX_BYTES = 10 * 1024 * 1024;
   var MAX_FILES = 10;
-  var STORAGE_KEY = "saas_ocr_api_key";
+  var STORAGE_KEY = "open_ocr_api_key";
 
   var form = document.getElementById("ocr-form");
   var apiKeyInput = document.getElementById("api-key");

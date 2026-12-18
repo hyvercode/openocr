@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SaaS OCR — Document Extraction</title>
+  <title>Open OCR — Document Extraction</title>
   <link rel="stylesheet" href="/static/styles.css?v=20261219" />
 </head>
+
 <body>
   <main class="app">
     <header class="hero">
-      <div class="hero-badge">SaaS OCR API</div>
+      <div class="hero-badge">OPEN OCR API</div>
       <h1>Extract structured data from any document</h1>
       <p>Upload an image, choose the fields you need, and let the OCR model return clean JSON.</p>
     </header>
@@ -22,13 +24,8 @@
         </div>
         <label class="field">
           <span>API key</span>
-          <input
-            id="api-key"
-            type="password"
-            autocomplete="off"
-            placeholder="Paste the key printed by create_tenant.py"
-            required
-          />
+          <input id="api-key" type="password" autocomplete="off" placeholder="Paste the key printed by create_tenant.py"
+            required />
         </label>
         <label class="checkbox">
           <input id="remember-key" type="checkbox" />
@@ -43,10 +40,13 @@
         </div>
 
         <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop images">
-          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx,application/vnd.ms-excel,.xls,.csv,text/csv" multiple hidden />
+          <input id="file-input" type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx,application/vnd.ms-excel,.xls,.csv,text/csv"
+            multiple hidden />
           <div class="drop-icon" aria-hidden="true">↑</div>
           <p class="drop-title">Drop images here or <span>browse</span></p>
-          <p class="drop-sub">Images, PDF, DOC/DOCX, and Excel/CSV files supported. Each file gets its own auto-detected document type and field checklist.</p>
+          <p class="drop-sub">Images, PDF, DOC/DOCX, and Excel/CSV files supported. Each file gets its own auto-detected
+            document type and field checklist.</p>
         </div>
 
         <div id="file-list" class="file-list hidden"></div>
@@ -60,12 +60,8 @@
 
         <label class="field">
           <span>Instructions</span>
-          <textarea
-            id="instructions"
-            rows="3"
-            maxlength="2000"
-            placeholder="e.g. Amounts are in IDR. Use YYYY-MM-DD for dates."
-          ></textarea>
+          <textarea id="instructions" rows="3" maxlength="2000"
+            placeholder="e.g. Amounts are in IDR. Use YYYY-MM-DD for dates."></textarea>
         </label>
 
         <label class="field">
@@ -88,7 +84,8 @@
         </div>
         <ol class="steps">
           <li data-step="prepare"><span class="step-dot"></span><span>Preparing request</span></li>
-          <li data-step="validate"><span class="step-dot"></span><span>Uploading, validating image &amp; quota</span></li>
+          <li data-step="validate"><span class="step-dot"></span><span>Uploading, validating image &amp; quota</span>
+          </li>
           <li data-step="ocr"><span class="step-dot"></span><span>Running OCR model</span></li>
           <li data-step="parse"><span class="step-dot"></span><span>Parsing result &amp; saving usage</span></li>
         </ol>
@@ -160,4 +157,5 @@
 
   <script src="/static/app.js?v=20261219" defer></script>
 </body>
+
 </html>

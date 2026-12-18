@@ -3,8 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: saas-ocr-api:latest
-    container_name: saas-ocr-api
+    image: open-ocr-api:latest
+    container_name: open-ocr-api
     restart: unless-stopped
     ports:
       - "${PORT:-8000}:8000"
@@ -34,7 +34,7 @@ services:
 
   ollama:
     image: ollama/ollama:latest
-    container_name: saas-ocr-ollama
+    container_name: open-ocr-ollama
     restart: unless-stopped
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
@@ -50,7 +50,7 @@ services:
   # Pulls OLLAMA_MODEL (default qwen3-vl:8b) automatically on `docker compose up`.
   ollama-pull:
     image: ollama/ollama:latest
-    container_name: saas-ocr-ollama-pull
+    container_name: open-ocr-ollama-pull
     depends_on:
       ollama:
         condition: service_healthy

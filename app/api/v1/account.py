@@ -36,6 +36,8 @@ async def get_me(
                 "xlsx",
                 "xls",
                 "csv",
+                "docx",
+                "doc",
             ],
             "max_target_fields": 25,
             "provider": settings.AI_PROVIDER.value,

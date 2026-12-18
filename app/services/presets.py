@@ -6,6 +6,7 @@ LOGISTIK = "Operasional & Logistik"
 HUKUM_HR = "Hukum, HR & Arsip"
 AKSESIBILITAS = "Aksesibilitas & Media"
 LAINNYA = "Lainnya / Other"
+DOKUMEN_FILE = "Dokumen & File"
 
 
 @dataclass(frozen=True)
@@ -421,6 +422,58 @@ PRESETS: Dict[str, OcrPreset] = {
             "Set language to the detected language code."
         ),
     ),
+    "pdf": OcrPreset(
+        id="pdf",
+        label="PDF / Document",
+        category=DOKUMEN_FILE,
+        description="Dokumen PDF umum untuk ekstraksi teks dan field.",
+        target_fields=[
+            "document_title",
+            "document_number",
+            "date",
+            "content",
+        ],
+        instructions=(
+            "The document is a PDF file. Extract the requested fields from its "
+            "text or pages. Preserve document numbers exactly and use YYYY-MM-DD "
+            "for dates."
+        ),
+    ),
+    "doc": OcrPreset(
+        id="doc",
+        label="DOC / Word Document",
+        category=DOKUMEN_FILE,
+        description="Dokumen Word (DOC/DOCX) untuk ekstraksi teks dan field.",
+        target_fields=[
+            "document_title",
+            "document_number",
+            "date",
+            "content",
+        ],
+        instructions=(
+            "The document is a Word document (DOC/DOCX). Extract the requested "
+            "fields from its paragraphs and tables. Preserve document numbers "
+            "exactly and use YYYY-MM-DD for dates."
+        ),
+    ),
+    "excel": OcrPreset(
+        id="excel",
+        label="Excel File",
+        category=DOKUMEN_FILE,
+        description="File Excel/CSV untuk ekstraksi sheet, kolom, dan baris data.",
+        target_fields=[
+            "sheet_names",
+            "headers",
+            "rows",
+        ],
+        instructions=(
+            "The document content is extracted from an Excel or CSV file with "
+            "sheet names and tab-separated rows. Return sheet_names as an array "
+            "of strings, headers as an array of column names, and rows as an "
+            "array of objects keyed by the header row. Preserve numbers and dates "
+            "as printed."
+        ),
+    ),
     "other": OcrPreset(
         id="other",
         label="Lainnya / Other (Custom Fields)",
@@ -459,6 +512,9 @@ PRESET_ORDER = [
     "formulir",
     "arsip_dokumen",
     "teks_cetak",
+    "pdf",
+    "doc",
+    "excel",
     "other",
 ]
 
@@ -473,6 +529,17 @@ def get_preset(preset_id: Optional[str]) -> Optional[OcrPreset]:
         "lainnya": "other",
         "lain": "other",
         "custom": "other",
+        "pdf_document": "pdf",
+        "document": "pdf",
+        "pdf_file": "pdf",
+        "word": "doc",
+        "docx": "doc",
+        "word_document": "doc",
+        "spreadsheet": "excel",
+        "excel_file": "excel",
+        "xlsx": "excel",
+        "xls": "excel",
+        "csv": "excel",
     }
     return PRESETS.get(aliases.get(normalized, normalized))
 

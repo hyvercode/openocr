@@ -7,6 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends antiword \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN addgroup --system appuser \
     && adduser --system --ingroup appuser --home /app appuser \
     && mkdir -p /data \

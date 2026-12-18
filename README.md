@@ -91,7 +91,7 @@ Never commit your `.env` file. Copy `.env.example` and set a strong `ADMIN_API_K
    ```
    `target_fields` also accepts a JSON array (e.g. `["invoice_number"]`). Responses use field names as JSON keys; missing fields are `null`.
 
-Supported uploads: JPEG, PNG, WEBP, PDF, XLSX, XLS, and CSV. PDF text is extracted directly when available; scanned PDF pages are rendered to images. Spreadsheet files are converted to sheet/table text before extraction. Files can also be sent to `/v1/ocr/detect` and `/v1/ocr/process-batch`.
+Supported uploads: JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS, and CSV. PDF text is extracted directly when available; scanned PDF pages are rendered to images. Spreadsheet files are converted to sheet/table text before extraction. Files can also be sent to `/v1/ocr/detect` and `/v1/ocr/process-batch`.
 
 ### Document detection
 `POST /v1/ocr/detect` accepts an image and returns the suggested `document_type`, `label`, `target_fields`, `instructions`, and `confidence`. Detection uses the configured AI provider, so it counts toward rate limits and consumes credits/tokens like OCR requests. In the web UI this runs automatically for each uploaded file; every file has its own document type selector and target field checklist that can still be changed or unchecked before processing.
@@ -106,6 +106,7 @@ Supported uploads: JPEG, PNG, WEBP, PDF, XLSX, XLS, and CSV. PDF text is extract
 - **Operasional & Logistik**: `surat_jalan`, `label_pengiriman`, `plat_nomor`
 - **Hukum, HR & Arsip**: `kontrak`, `cv`, `sertifikat`, `formulir`, `arsip_dokumen`
 - **Aksesibilitas & Media**: `teks_cetak`
+- **Dokumen & File**: `pdf`, `doc`, `excel`
 - **Lainnya / Other**: `other` (field kustom sesuai kebutuhan)
 
 ### Translation

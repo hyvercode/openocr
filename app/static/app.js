@@ -2,7 +2,7 @@
   "use strict";
 
   var ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-  var ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf|xlsx|xlsm|xls|csv)$/i;
+  var ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf|docx?|xlsx|xlsm|xls|csv)$/i;
   var MAX_BYTES = 10 * 1024 * 1024;
   var MAX_FILES = 10;
   var STORAGE_KEY = "saas_ocr_api_key";
@@ -506,7 +506,7 @@
     if (!isAllowedFile(file)) {
       return (
         "Unsupported file type. Please choose JPEG, PNG, WEBP, PDF, " +
-        "XLSX, XLS or CSV."
+        "DOC, DOCX, XLSX, XLS or CSV."
       );
     }
     if (file.size > MAX_BYTES) {

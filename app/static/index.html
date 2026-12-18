@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SaaS OCR — Document Extraction</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261218" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261219" />
 </head>
 <body>
   <main class="app">
@@ -39,14 +39,14 @@
       <section class="section">
         <div class="section-head">
           <h2>2. Documents & fields</h2>
-          <span class="hint">JPEG, PNG, WEBP, PDF, XLSX, XLS, CSV · max 10 MB · up to 10 files</span>
+          <span class="hint">JPEG, PNG, WEBP, PDF, DOC/DOCX, XLSX, XLS, CSV · max 10 MB · up to 10 files</span>
         </div>
 
         <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop images">
-          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx,application/vnd.ms-excel,.xls,.csv,text/csv" multiple hidden />
+          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx,application/vnd.ms-excel,.xls,.csv,text/csv" multiple hidden />
           <div class="drop-icon" aria-hidden="true">↑</div>
           <p class="drop-title">Drop images here or <span>browse</span></p>
-          <p class="drop-sub">Images, PDF and Excel/CSV files supported. Each file gets its own auto-detected document type and field checklist.</p>
+          <p class="drop-sub">Images, PDF, DOC/DOCX, and Excel/CSV files supported. Each file gets its own auto-detected document type and field checklist.</p>
         </div>
 
         <div id="file-list" class="file-list hidden"></div>
@@ -158,6 +158,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=20261218" defer></script>
+  <script src="/static/app.js?v=20261219" defer></script>
 </body>
 </html>

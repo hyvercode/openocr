@@ -2,11 +2,17 @@ import base64
 import csv
 import datetime as dt
 import io
+import os
+import shutil
+import subprocess
+import tempfile
+import zipfile
 from dataclasses import dataclass, field
 from typing import List, Optional
 
 import fitz
 import xlrd
+from docx import Document
 from openpyxl import load_workbook
 
 from app.core.config import settings
@@ -15,7 +21,15 @@ from app.services.image_guard import (
     validate_and_process_image,
 )
 
-ALLOWED_DOCUMENT_EXTENSIONS = (".pdf", ".xlsx", ".xlsm", ".xls", ".csv")
+ALLOWED_DOCUMENT_EXTENSIONS = (
+    ".pdf",
+    ".docx",
+    ".doc",
+    ".xlsx",
+    ".xlsm",
+    ".xls",
+    ".csv",
+)
 _IMAGE_MAGIC = (
     b"\xff\xd8\xff",
     b"\x89PNG\r\n\x1a\n",
@@ -65,6 +79,94 @@ def _looks_like_csv(filename: str, content_type: str) -> bool:
     lowered = filename.lower()
     mime = content_type.split(";")[0].strip().lower()
     return lowered.endswith(".csv") or mime in ("text/csv", "application/csv")
+
+
+def _looks_like_zip_word(content: bytes) -> bool:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            return "word/document.xml" in archive.namelist()
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
+def _load_docx(content: bytes) -> ProcessedDocument:
+    if len(content) > settings.max_document_bytes:
+        raise DocumentValidationError(
+            f"File size exceeds {settings.MAX_DOCUMENT_MB:g}MB limit."
+        )
+
+    try:
+        document = Document(io.BytesIO(content))
+    except Exception as exc:
+        raise DocumentValidationError(
+            "Unsupported or corrupt Word document."
+        ) from exc
+
+    parts: List[str] = []
+    for paragraph in document.paragraphs:
+        text = paragraph.text.strip()
+        if text:
+            parts.append(text)
+
+    for table in document.tables:
+        for row in table.rows:
+            values = [cell.text.strip() for cell in row.cells]
+            if any(values):
+                parts.append("\t".join(values))
+
+    text = _truncate_text("\n".join(parts).strip())
+    if not text:
+        raise DocumentValidationError("Word document contains no text.")
+    return ProcessedDocument(kind="document", text=text)
+
+
+def _load_doc(content: bytes) -> ProcessedDocument:
+    if len(content) > settings.max_document_bytes:
+        raise DocumentValidationError(
+            f"File size exceeds {settings.MAX_DOCUMENT_MB:g}MB limit."
+        )
+
+    if not shutil.which("antiword"):
+        raise DocumentValidationError(
+            "Legacy .doc support requires antiword (installed in Docker). "
+            "Please save the file as .docx or PDF."
+        )
+
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".doc", delete=False) as temp:
+            temp.write(content)
+            temp_path = temp.name
+        result = subprocess.run(
+            ["antiword", temp_path],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise DocumentValidationError(
+            "Unsupported or corrupt legacy Word document."
+        ) from exc
+    finally:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
+
+    if result.returncode != 0:
+        raise DocumentValidationError(
+            "Unsupported or corrupt legacy Word document."
+        )
+
+    try:
+        text = result.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        text = result.stdout.decode("latin-1", errors="replace")
+    text = _truncate_text(text.strip())
+    if not text:
+        raise DocumentValidationError("Word document contains no text.")
+    return ProcessedDocument(kind="document", text=text)
 
 
 def _load_pdf(content: bytes) -> ProcessedDocument:
@@ -246,19 +348,25 @@ def load_document(
     if _looks_like_pdf(file_content):
         return _load_pdf(file_content)
 
-    if file_content.startswith(_ZIP_MAGIC) or safe_filename.lower().endswith(
-        (".xlsx", ".xlsm")
+    lowered = safe_filename.lower()
+    if lowered.endswith(".doc"):
+        return _load_doc(file_content)
+    if lowered.endswith(".docx") or (
+        file_content.startswith(_ZIP_MAGIC)
+        and _looks_like_zip_word(file_content)
     ):
+        return _load_docx(file_content)
+
+    if file_content.startswith(_ZIP_MAGIC) or lowered.endswith((".xlsx", ".xlsm")):
         return _load_xlsx(file_content)
 
-    if file_content.startswith(_OLE_MAGIC) or safe_filename.lower().endswith(
-        ".xls"
-    ):
+    if file_content.startswith(_OLE_MAGIC) or lowered.endswith(".xls"):
         return _load_xls(file_content)
 
     if _looks_like_csv(safe_filename, mime):
         return _load_csv(file_content)
 
     raise DocumentValidationError(
-        "Unsupported file format. Allowed: JPEG, PNG, WEBP, PDF, XLSX, XLS, CSV."
+        "Unsupported file format. Allowed: JPEG, PNG, WEBP, PDF, DOC, DOCX, "
+        "XLSX, XLS, CSV."
     )

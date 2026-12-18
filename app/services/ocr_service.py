@@ -53,7 +53,6 @@ async def perform_ocr(
     if not isinstance(raw_response, str) or not raw_response.strip():
         raise AIResponseError("Model returned an empty response.")
 
-    parsed = extract_json(raw_response)
     tokens_used = int(result.get("tokens_used") or 0)
     model_name = result.get("model") or ""
 
@@ -65,6 +64,18 @@ async def perform_ocr(
         if document_type
         else fields_summary
     )
+    try:
+        parsed = extract_json(raw_response)
+    except AIResponseError:
+        await QuotaManager.record_usage(
+            session=session,
+            tenant_id=tenant_id,
+            model_name=model_name,
+            request_summary=f"{summary};error=invalid_json",
+            tokens_used=tokens_used,
+            success=False,
+        )
+        raise
     await QuotaManager.record_usage(
         session=session,
         tenant_id=tenant_id,

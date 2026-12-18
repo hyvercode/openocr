@@ -27,11 +27,18 @@ async def translate_text(
 
     result = await generate(prompt)
     raw = result["text"]
-    if not isinstance(raw, str) or not raw.strip():
-        raise AIResponseError("Model returned an empty translation.")
-
     tokens_used = int(result.get("tokens_used") or 0)
     model_name = result.get("model") or ""
+    if not isinstance(raw, str) or not raw.strip():
+        await QuotaManager.record_usage(
+            session=session,
+            tenant_id=tenant_id,
+            model_name=model_name,
+            request_summary=f"translate->{target_language}:error",
+            tokens_used=tokens_used,
+            success=False,
+        )
+        raise AIResponseError("Model returned an empty translation.")
 
     await QuotaManager.record_usage(
         session=session,

@@ -1,0 +1,49 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: saas-ocr-api:latest
+    container_name: saas-ocr-api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_TYPE: SQL
+      DATABASE_URL: sqlite+aiosqlite:////data/ocr.db
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ocr_data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Optional Ollama container. Start with:
+  #   docker compose --profile with-ollama up -d
+  # and set DOCKER_OLLAMA_BASE_URL=http://ollama:11434 in .env or the shell.
+  # On Apple Silicon, host Ollama (default above) is usually much faster.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: saas-ocr-ollama
+    profiles:
+      - with-ollama
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
+volumes:
+  ocr_data:
+  ollama_models:

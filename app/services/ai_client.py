@@ -28,6 +28,7 @@ OllamaResponseError = AIResponseError
 
 
 _semaphore: Optional[asyncio.Semaphore] = None
+_http_client: Optional[httpx.AsyncClient] = None
 
 
 def _get_semaphore() -> asyncio.Semaphore:
@@ -35,6 +36,27 @@ def _get_semaphore() -> asyncio.Semaphore:
     if _semaphore is None:
         _semaphore = asyncio.Semaphore(settings.ai_max_concurrency)
     return _semaphore
+
+
+def _get_http_client() -> httpx.AsyncClient:
+    global _http_client
+    if _http_client is None or _http_client.is_closed:
+        max_connections = max(settings.ai_max_concurrency * 2, 10)
+        _http_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(settings.ai_timeout_seconds),
+            limits=httpx.Limits(
+                max_connections=max_connections,
+                max_keepalive_connections=settings.ai_max_concurrency,
+            ),
+        )
+    return _http_client
+
+
+async def close_ai_client() -> None:
+    global _http_client
+    if _http_client is not None:
+        await _http_client.aclose()
+        _http_client = None
 
 
 def extract_json(raw: str) -> Any:
@@ -76,6 +98,16 @@ def _error_detail(response: httpx.Response) -> str:
     return ""
 
 
+def _retry_after_seconds(response: httpx.Response) -> Optional[float]:
+    value = response.headers.get("Retry-After")
+    if not value:
+        return None
+    try:
+        return max(0.0, min(float(value), 30.0))
+    except ValueError:
+        return None
+
+
 async def _post_json(
     url: str,
     payload: Dict[str, Any],
@@ -85,21 +117,21 @@ async def _post_json(
     retries = settings.ai_max_retries
 
     for attempt in range(retries + 1):
+        retry_delay: Optional[float] = None
         try:
             async with _get_semaphore():
-                async with httpx.AsyncClient(
-                    timeout=settings.ai_timeout_seconds
-                ) as client:
-                    response = await client.post(
-                        url, json=payload, headers=headers
-                    )
+                response = await _get_http_client().post(
+                    url, json=payload, headers=headers
+                )
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             last_error = exc
         else:
-            if response.status_code >= 500:
+            if response.status_code == 429 or response.status_code >= 500:
                 last_error = AIUpstreamError(
-                    f"AI provider error ({response.status_code})."
+                    f"AI provider error ({response.status_code})"
+                    f"{_error_detail(response)}."
                 )
+                retry_delay = _retry_after_seconds(response)
             elif response.status_code >= 400:
                 raise AIUpstreamError(
                     "AI provider rejected the request "
@@ -119,7 +151,9 @@ async def _post_json(
                 return data
 
         if attempt < retries:
-            await asyncio.sleep(2 ** attempt)
+            await asyncio.sleep(
+                retry_delay if retry_delay is not None else 2 ** attempt
+            )
 
     if isinstance(last_error, AIUpstreamError):
         reason = str(last_error)
@@ -147,6 +181,7 @@ async def _call_ollama(
         "options": {
             "temperature": 0.0,
             "num_ctx": settings.OLLAMA_NUM_CTX,
+            "num_predict": settings.OLLAMA_NUM_PREDICT,
         },
     }
     if image_base64:
@@ -160,7 +195,14 @@ async def _call_ollama(
 
     text = data.get("response")
     if not isinstance(text, str) or not text.strip():
-        raise AIResponseError("Model returned an empty response.")
+        done_reason = data.get("done_reason") or "unknown"
+        eval_count = data.get("eval_count") or 0
+        raise AIResponseError(
+            "Model returned an empty response "
+            f"(done_reason={done_reason}, eval_count={eval_count}). "
+            "Increase OLLAMA_NUM_CTX/OLLAMA_NUM_PREDICT if the token budget "
+            "was exhausted."
+        )
 
     tokens_used = int(data.get("eval_count") or 0) + int(
         data.get("prompt_eval_count") or 0

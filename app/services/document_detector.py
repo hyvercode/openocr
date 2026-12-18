@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.ai_client import AIResponseError, extract_json, generate
 from app.services.presets import PRESETS, list_presets
+from app.services.quota_manager import QuotaManager
 
 FALLBACK_DOCUMENT_TYPE = "teks_cetak"
 
@@ -37,6 +38,8 @@ async def detect_document_type(
     tenant_id: int,
     image_base64: str,
 ) -> Dict[str, Any]:
+    await QuotaManager.enforce(session, tenant_id)
+
     result = await generate(
         _build_detection_prompt(),
         image_base64=image_base64,
@@ -44,12 +47,25 @@ async def detect_document_type(
     )
 
     raw = result["text"]
-    if not isinstance(raw, str) or not raw.strip():
-        raise AIResponseError("Model returned an empty detection response.")
+    tokens_used = int(result.get("tokens_used") or 0)
+    model_name = result.get("model") or ""
+    try:
+        if not isinstance(raw, str) or not raw.strip():
+            raise AIResponseError("Model returned an empty detection response.")
 
-    parsed = extract_json(raw)
-    if not isinstance(parsed, dict):
-        raise AIResponseError("Model returned an unexpected detection result.")
+        parsed = extract_json(raw)
+        if not isinstance(parsed, dict):
+            raise AIResponseError("Model returned an unexpected detection result.")
+    except AIResponseError:
+        await QuotaManager.record_usage(
+            session=session,
+            tenant_id=tenant_id,
+            model_name=model_name,
+            request_summary="detect:error",
+            tokens_used=tokens_used,
+            success=False,
+        )
+        raise
 
     detected = parsed.get("document_type")
     if isinstance(detected, str):
@@ -60,8 +76,14 @@ async def detect_document_type(
         preset = PRESETS[FALLBACK_DOCUMENT_TYPE]
 
     confidence = _normalize_confidence(parsed.get("confidence"))
-    tokens_used = int(result.get("tokens_used") or 0)
-    model_name = result.get("model") or ""
+
+    await QuotaManager.record_usage(
+        session=session,
+        tenant_id=tenant_id,
+        model_name=model_name,
+        request_summary=f"detect:{preset.id}",
+        tokens_used=tokens_used,
+    )
 
     return {
         "document_type": preset.id,

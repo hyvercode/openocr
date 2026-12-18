@@ -17,35 +17,53 @@ OcrResponseError = AIResponseError
 
 
 def _build_prompt(
-    target_fields: List[str], instructions: Optional[str] = None
+    target_fields: List[str],
+    instructions: Optional[str] = None,
+    document_text: Optional[str] = None,
 ) -> str:
     fields = ", ".join(target_fields) if target_fields else "all visible text"
     prompt = (
         "You are an OCR extraction engine. Extract the requested fields from the "
-        "provided document image.\n"
+        "provided document.\n"
         f"Fields to extract: {fields}.\n"
         "Return ONLY a single valid JSON object whose keys are the requested field "
         "names. Use null for fields that are not present. Do not include markdown."
     )
     if instructions:
         prompt += f"\nAdditional instructions: {instructions.strip()}"
+    if document_text:
+        prompt += (
+            "\nDocument content (extracted text):\n"
+            f"{document_text.strip()}"
+        )
     return prompt
 
 
 async def perform_ocr(
     session: AsyncSession,
     tenant_id: int,
-    image_base64: str,
-    target_fields: List[str],
+    image_base64: Optional[str] = None,
+    target_fields: Optional[List[str]] = None,
     instructions: Optional[str] = None,
     document_type: Optional[str] = None,
+    images_base64: Optional[List[str]] = None,
+    document_text: Optional[str] = None,
 ) -> Dict[str, Any]:
     await QuotaManager.enforce(session, tenant_id)
 
-    prompt = _build_prompt(target_fields, instructions)
+    target_fields = target_fields or []
+    images: List[str] = list(images_base64 or [])
+    if image_base64:
+        images.insert(0, image_base64)
+
+    prompt = _build_prompt(
+        target_fields,
+        instructions,
+        document_text=document_text,
+    )
     result = await generate(
         prompt,
-        image_base64=image_base64,
+        images_base64=images,
         json_mode=True,
     )
 
@@ -66,6 +84,20 @@ async def perform_ocr(
     )
     try:
         parsed = extract_json(raw_response)
+        if (
+            isinstance(parsed, dict)
+            and "status" in parsed
+            and "quality_assessment" in parsed
+            and isinstance(parsed.get("extracted_data"), dict)
+        ):
+            extracted = parsed["extracted_data"]
+            if target_fields:
+                parsed = {
+                    field: extracted.get(field, parsed.get(field))
+                    for field in target_fields
+                }
+            else:
+                parsed = extracted
     except AIResponseError:
         await QuotaManager.record_usage(
             session=session,

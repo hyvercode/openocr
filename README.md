@@ -3,8 +3,8 @@
 A high-performance API for processing images and extracting text using Large Language Models (LLMs).
 
 ## Features
-- **OCR Processing**: Extract text from images using state-of-the-art models.
-- **Multiple Upload & Batch**: Process several images in one request, each with its own result.
+- **OCR Processing**: Extract text from images, PDF, and Excel/CSV files using state-of-the-art models.
+- **Multiple Upload & Batch**: Process several documents in one request, each with its own result.
 - **Automatic Document Detection**: Classify the document type from the image before extraction, with manual override.
 - **Field Checklist**: Choose or uncheck preset fields in the web UI, plus optional custom fields.
 - **Multi-Tenant Support**: Securely manage multiple clients with unique API keys.
@@ -39,7 +39,7 @@ AI_PROVIDER=ollama
 
 # Ollama settings
 OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=qwen3-vl-ocr:8b
+OLLAMA_MODEL=qwen3-vl:8b
 OLLAMA_NUM_CTX=16384
 OLLAMA_NUM_PREDICT=8192
 
@@ -57,6 +57,11 @@ ADMIN_API_KEY=change-me-to-a-long-random-string
 # AI_MAX_CONCURRENCY=1
 # AI_MAX_RETRIES=2
 # MAX_IMAGE_MB=5
+# MAX_DOCUMENT_MB=10
+# MAX_PDF_PAGES=10
+# PDF_RENDER_DPI=150
+# MAX_SPREADSHEET_ROWS=500
+# MAX_EXTRACTED_TEXT_CHARS=20000
 # MAX_FILES_PER_BATCH=10
 # RATE_LIMIT_PER_MINUTE=10
 # CREDITS_PER_REQUEST=1
@@ -86,6 +91,8 @@ Never commit your `.env` file. Copy `.env.example` and set a strong `ADMIN_API_K
    ```
    `target_fields` also accepts a JSON array (e.g. `["invoice_number"]`). Responses use field names as JSON keys; missing fields are `null`.
 
+Supported uploads: JPEG, PNG, WEBP, PDF, XLSX, XLS, and CSV. PDF text is extracted directly when available; scanned PDF pages are rendered to images. Spreadsheet files are converted to sheet/table text before extraction. Files can also be sent to `/v1/ocr/detect` and `/v1/ocr/process-batch`.
+
 ### Document detection
 `POST /v1/ocr/detect` accepts an image and returns the suggested `document_type`, `label`, `target_fields`, `instructions`, and `confidence`. Detection uses the configured AI provider, so it counts toward rate limits and consumes credits/tokens like OCR requests. In the web UI this runs automatically for each uploaded file; every file has its own document type selector and target field checklist that can still be changed or unchecked before processing.
 
@@ -95,10 +102,11 @@ Never commit your `.env` file. Copy `.env.example` and set a strong `ADMIN_API_K
 ### Document presets
 `GET /v1/ocr/presets` lists built-in templates. Pass `document_type=<preset_id>` to `/process` or `/process-batch` to auto-use its fields and instructions (user-supplied `target_fields` override them).
 
-- **Keuangan & Multifinance**: `ktp`, `kk`, `npwp`, `paspor`, `bpkb_stnk`, `invoice`, `kuitansi`, `mutasi_rekening`
+- **Keuangan & Multifinance**: `ktp`, `kk`, `npwp`, `paspor`, `bpkb_stnk`, `invoice`, `kuitansi`, `mutasi_rekening`, `buku_tabungan`, `rekening_koran`
 - **Operasional & Logistik**: `surat_jalan`, `label_pengiriman`, `plat_nomor`
 - **Hukum, HR & Arsip**: `kontrak`, `cv`, `sertifikat`, `formulir`, `arsip_dokumen`
 - **Aksesibilitas & Media**: `teks_cetak`
+- **Lainnya / Other**: `other` (field kustom sesuai kebutuhan)
 
 ### Translation
 `POST /v1/ocr/translate` with `{"text": "...", "target_language": "English"}` translates extracted text. In the web UI, results can be read aloud (browser TTS) and translated directly.
@@ -108,7 +116,7 @@ Never commit your `.env` file. Copy `.env.example` and set a strong `ADMIN_API_K
 ### Local Ollama (default)
 1. Install Ollama and pull the model:
    ```bash
-   ollama pull qwen3-vl-ocr:8b
+   ollama pull qwen3-vl:8b
    ```
 2. Ensure `AI_PROVIDER=ollama` and `OLLAMA_BASE_URL` / `OLLAMA_MODEL` in `.env` point to your local instance.
 3. Keep `OLLAMA_NUM_CTX` moderate (default `16384`) to avoid loading the model's full context window and exhausting RAM/swap; increase it only if a document needs more tokens. `OLLAMA_NUM_PREDICT` defaults to `8192` because thinking models can exhaust a smaller token budget before emitting the final response.

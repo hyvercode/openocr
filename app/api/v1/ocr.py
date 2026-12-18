@@ -11,7 +11,11 @@ from app.core.deps import get_current_tenant, get_db
 from app.models.database import Tenant
 from app.schemas.ocr import OcrRequest, TranslateRequest
 from app.services.document_detector import detect_document_type
-from app.services.image_guard import ImageValidationError, validate_and_process_image
+from app.services.document_loader import (
+    DocumentValidationError,
+    ProcessedDocument,
+    load_document,
+)
 from app.services.ocr_service import OcrError, perform_ocr
 from app.services.presets import OcrPreset, get_preset, list_presets
 from app.services.translation import translate_text
@@ -95,12 +99,17 @@ def _build_effective_request(
     return payload, effective_fields, effective_instructions
 
 
-async def _read_image_base64(file: UploadFile) -> str:
+async def _read_document(file: UploadFile) -> ProcessedDocument:
+    max_bytes = max(settings.max_image_bytes, settings.max_document_bytes)
     try:
-        content = await file.read(settings.max_image_bytes + 1)
+        content = await file.read(max_bytes + 1)
     finally:
         await file.close()
-    return validate_and_process_image(content)
+    return load_document(
+        content,
+        filename=file.filename,
+        content_type=file.content_type,
+    )
 
 
 def _parse_batch_items(
@@ -142,19 +151,19 @@ def _parse_batch_items(
 
 async def _prepare_uploads(
     files: List[UploadFile],
-) -> List[Tuple[str, str]]:
-    prepared: List[Tuple[str, str]] = []
+) -> List[Tuple[str, ProcessedDocument]]:
+    prepared: List[Tuple[str, ProcessedDocument]] = []
     try:
         for file in files:
             filename = file.filename or "file"
             try:
-                image_base64 = await _read_image_base64(file)
-            except ImageValidationError as exc:
+                document = await _read_document(file)
+            except DocumentValidationError as exc:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"{filename}: {exc}",
                 ) from exc
-            prepared.append((filename, image_base64))
+            prepared.append((filename, document))
     finally:
         for file in files:
             try:
@@ -169,15 +178,18 @@ async def get_presets() -> Dict[str, object]:
     return {"presets": [preset.to_dict() for preset in list_presets()]}
 
 
-@router.post("/detect", summary="Auto-detect document type from an image")
+@router.post("/detect", summary="Auto-detect document type")
 async def detect_document(
-    file: UploadFile = File(..., description="JPEG, PNG or WEBP image"),
+    file: UploadFile = File(
+        ...,
+        description="JPEG, PNG, WEBP, PDF, XLSX, XLS, or CSV file",
+    ),
     tenant: Tenant = Depends(get_current_tenant),
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        image_base64 = await _read_image_base64(file)
-    except ImageValidationError as exc:
+        document = await _read_document(file)
+    except DocumentValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"{file.filename or 'file'}: {exc}",
@@ -187,7 +199,8 @@ async def detect_document(
         return await detect_document_type(
             session=db,
             tenant_id=tenant.id,
-            image_base64=image_base64,
+            images_base64=document.images_base64,
+            document_text=document.text,
         )
     except OcrError as exc:
         logger.warning("Document detection provider failure: %s", exc)
@@ -204,10 +217,13 @@ async def detect_document(
         ) from exc
 
 
-@router.post("/process", summary="Extract fields from a document image")
+@router.post("/process", summary="Extract fields from a document")
 async def process_ocr(
     request_id: str = Form(..., description="Unique identifier for the request"),
-    file: UploadFile = File(..., description="JPEG, PNG or WEBP image"),
+    file: UploadFile = File(
+        ...,
+        description="JPEG, PNG, WEBP, PDF, XLSX, XLS, or CSV file",
+    ),
     target_fields: Optional[str] = Form(
         None, description="JSON array or comma-separated field names"
     ),
@@ -227,17 +243,19 @@ async def process_ocr(
     )
 
     try:
-        image_base64 = await _read_image_base64(file)
-    except ImageValidationError as exc:
+        document = await _read_document(file)
+    except DocumentValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{file.filename or 'file'}: {exc}",
         ) from exc
 
     try:
         result = await perform_ocr(
             session=db,
             tenant_id=tenant.id,
-            image_base64=image_base64,
+            images_base64=document.images_base64,
+            document_text=document.text,
             target_fields=effective_fields,
             instructions=effective_instructions,
             document_type=preset.id if preset is not None else None,
@@ -262,10 +280,13 @@ async def process_ocr(
     return response
 
 
-@router.post("/process-batch", summary="Extract fields from multiple images")
+@router.post("/process-batch", summary="Extract fields from multiple documents")
 async def process_ocr_batch(
     request_id: str = Form(..., description="Base identifier for the batch"),
-    files: List[UploadFile] = File(..., description="JPEG, PNG or WEBP images"),
+    files: List[UploadFile] = File(
+        ...,
+        description="JPEG, PNG, WEBP, PDF, XLSX, XLS, or CSV files",
+    ),
     target_fields: Optional[str] = Form(
         None, description="JSON array or comma-separated field names"
     ),
@@ -304,8 +325,17 @@ async def process_ocr_batch(
     prepared = await _prepare_uploads(files)
     item_configs = _parse_batch_items(items, len(prepared))
 
-    plans: List[Tuple[str, str, str, Optional[OcrPreset], List[str], Optional[str]]] = []
-    for index, (filename, image_base64) in enumerate(prepared):
+    plans: List[
+        Tuple[
+            str,
+            ProcessedDocument,
+            str,
+            Optional[OcrPreset],
+            List[str],
+            Optional[str],
+        ]
+    ] = []
+    for index, (filename, document) in enumerate(prepared):
         if len(prepared) == 1:
             item_request_id = base_payload.request_id
         else:
@@ -355,7 +385,7 @@ async def process_ocr_batch(
         plans.append(
             (
                 filename,
-                image_base64,
+                document,
                 item_request_id,
                 item_preset,
                 effective_fields,
@@ -367,7 +397,7 @@ async def process_ocr_batch(
     total_tokens = 0
     for (
         filename,
-        image_base64,
+        document,
         item_request_id,
         item_preset,
         effective_fields,
@@ -377,7 +407,8 @@ async def process_ocr_batch(
             result = await perform_ocr(
                 session=db,
                 tenant_id=tenant.id,
-                image_base64=image_base64,
+                images_base64=document.images_base64,
+                document_text=document.text,
                 target_fields=effective_fields,
                 instructions=effective_instructions,
                 document_type=item_preset.id if item_preset is not None else None,

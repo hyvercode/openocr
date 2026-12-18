@@ -1,28 +1,34 @@
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.ai_client import AIResponseError, extract_json, generate
-from app.services.presets import PRESETS, list_presets
+from app.services.presets import PRESETS, get_preset, list_presets
 from app.services.quota_manager import QuotaManager
 
 FALLBACK_DOCUMENT_TYPE = "teks_cetak"
 
 
-def _build_detection_prompt() -> str:
+def _build_detection_prompt(document_text: Optional[str] = None) -> str:
     lines = [
         f"- {preset.id}: {preset.label} — {preset.description}"
         for preset in list_presets()
     ]
-    return (
+    prompt = (
         "You are a document classification engine. Identify which document "
-        "preset best matches the provided image. Choose exactly one id from "
+        "preset best matches the provided document. Choose exactly one id from "
         "the following list:\n"
         + "\n".join(lines)
         + "\nReturn ONLY a single JSON object with keys \"document_type\" "
         "(the chosen id) and \"confidence\" (a number between 0 and 1). "
         "Do not include markdown or extra text."
     )
+    if document_text:
+        prompt += (
+            "\nDocument content (extracted text):\n"
+            f"{document_text.strip()}"
+        )
+    return prompt
 
 
 def _normalize_confidence(value: Any) -> float:
@@ -36,13 +42,19 @@ def _normalize_confidence(value: Any) -> float:
 async def detect_document_type(
     session: AsyncSession,
     tenant_id: int,
-    image_base64: str,
+    image_base64: Optional[str] = None,
+    images_base64: Optional[List[str]] = None,
+    document_text: Optional[str] = None,
 ) -> Dict[str, Any]:
     await QuotaManager.enforce(session, tenant_id)
 
+    images: List[str] = list(images_base64 or [])
+    if image_base64:
+        images.insert(0, image_base64)
+
     result = await generate(
-        _build_detection_prompt(),
-        image_base64=image_base64,
+        _build_detection_prompt(document_text),
+        images_base64=images,
         json_mode=True,
     )
 
@@ -71,7 +83,7 @@ async def detect_document_type(
     if isinstance(detected, str):
         detected = detected.strip().lower()
 
-    preset = PRESETS.get(detected) if detected else None
+    preset = get_preset(detected) if detected else None
     if preset is None:
         preset = PRESETS[FALLBACK_DOCUMENT_TYPE]
 

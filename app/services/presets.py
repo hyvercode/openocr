@@ -5,6 +5,7 @@ KEUANGAN = "Keuangan & Multifinance"
 LOGISTIK = "Operasional & Logistik"
 HUKUM_HR = "Hukum, HR & Arsip"
 AKSESIBILITAS = "Aksesibilitas & Media"
+LAINNYA = "Lainnya / Other"
 
 
 @dataclass(frozen=True)
@@ -176,7 +177,7 @@ PRESETS: Dict[str, OcrPreset] = {
         id="mutasi_rekening",
         label="Mutasi Rekening",
         category=KEUANGAN,
-        description="Rekening koran untuk rekonsiliasi transaksi.",
+        description="Mutasi rekening untuk rekonsiliasi transaksi.",
         target_fields=[
             "bank_name",
             "account_holder",
@@ -187,9 +188,63 @@ PRESETS: Dict[str, OcrPreset] = {
             "transactions",
         ],
         instructions=(
-            "Extract the bank statement. Return transactions as an array of "
-            "objects with keys date, description, debit, credit, balance. Use "
-            "YYYY-MM-DD for dates and plain numbers for amounts."
+            "Extract the bank account mutation statement. Return transactions as "
+            "an array of objects with keys date, description, debit, credit, "
+            "balance. Use YYYY-MM-DD for dates and plain numbers for amounts."
+        ),
+    ),
+    "buku_tabungan": OcrPreset(
+        id="buku_tabungan",
+        label="Buku Tabungan Bank",
+        category=KEUANGAN,
+        description="Halaman buku tabungan bank untuk mencatat saldo dan riwayat transaksi.",
+        target_fields=[
+            "bank_name",
+            "branch",
+            "account_holder",
+            "account_number",
+            "account_type",
+            "currency",
+            "page_number",
+            "period",
+            "opening_balance",
+            "closing_balance",
+            "transactions",
+        ],
+        instructions=(
+            "The document is an Indonesian bank passbook (buku tabungan). Extract "
+            "the account header and all printed transaction rows. Return "
+            "transactions as an array of objects with keys date, description, "
+            "debit, credit, balance, and teller_or_channel. Use YYYY-MM-DD for "
+            "dates and plain numbers for amounts. Preserve account numbers and "
+            "ignore handwritten notes that are not part of the printed entries."
+        ),
+    ),
+    "rekening_koran": OcrPreset(
+        id="rekening_koran",
+        label="Rekening Koran Bank",
+        category=KEUANGAN,
+        description="Rekening koran (bank statement) untuk audit dan rekonsiliasi keuangan.",
+        target_fields=[
+            "bank_name",
+            "branch",
+            "account_holder",
+            "account_number",
+            "statement_period",
+            "currency",
+            "opening_balance",
+            "total_debit",
+            "total_credit",
+            "closing_balance",
+            "transactions",
+        ],
+        instructions=(
+            "The document is an Indonesian bank statement (rekening koran). "
+            "Extract the account header, summary totals, and all transaction rows. "
+            "Return transactions as an array of objects with keys date, "
+            "description, reference_number, debit, credit, balance. Use YYYY-MM-DD "
+            "for dates and plain numbers for amounts without currency symbols or "
+            "thousands separators."
         ),
     ),
     "surat_jalan": OcrPreset(
@@ -366,6 +421,22 @@ PRESETS: Dict[str, OcrPreset] = {
             "Set language to the detected language code."
         ),
     ),
+    "other": OcrPreset(
+        id="other",
+        label="Lainnya / Other (Custom Fields)",
+        category=LAINNYA,
+        description=(
+            "Dokumen lain yang tidak ada di preset; gunakan field kustom "
+            "sesuai kebutuhan."
+        ),
+        target_fields=[],
+        instructions=(
+            "The document type is not covered by a preset. Extract only the "
+            "custom fields requested by the user, using the exact field names as "
+            "JSON keys. Use null for fields that are not present. Do not add "
+            "extra keys or commentary."
+        ),
+    ),
 }
 
 PRESET_ORDER = [
@@ -377,6 +448,8 @@ PRESET_ORDER = [
     "invoice",
     "kuitansi",
     "mutasi_rekening",
+    "buku_tabungan",
+    "rekening_koran",
     "surat_jalan",
     "label_pengiriman",
     "plat_nomor",
@@ -386,13 +459,22 @@ PRESET_ORDER = [
     "formulir",
     "arsip_dokumen",
     "teks_cetak",
+    "other",
 ]
 
 
 def get_preset(preset_id: Optional[str]) -> Optional[OcrPreset]:
     if not preset_id:
         return None
-    return PRESETS.get(preset_id.strip().lower())
+    normalized = preset_id.strip().lower()
+    aliases = {
+        "other": "other",
+        "others": "other",
+        "lainnya": "other",
+        "lain": "other",
+        "custom": "other",
+    }
+    return PRESETS.get(aliases.get(normalized, normalized))
 
 
 def list_presets() -> List[OcrPreset]:

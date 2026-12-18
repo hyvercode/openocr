@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     AI_MAX_RETRIES: Optional[int] = Field(default=None, ge=0, le=5)
 
     OLLAMA_BASE_URL: str = Field(default="http://127.0.0.1:11434")
-    OLLAMA_MODEL: str = Field(default="qwen3-vl-ocr:8b")
+    OLLAMA_MODEL: str = Field(default="qwen3-vl:8b")
     OLLAMA_NUM_CTX: int = Field(default=16384, gt=0)
     OLLAMA_NUM_PREDICT: int = Field(default=8192, gt=0)
     OLLAMA_TIMEOUT_SECONDS: float = Field(default=300.0, gt=0)
@@ -43,6 +43,11 @@ class Settings(BaseSettings):
 
     MAX_IMAGE_MB: float = Field(default=5.0, gt=0)
     MAX_IMAGE_PIXELS: int = Field(default=40_000_000, gt=0)
+    MAX_DOCUMENT_MB: float = Field(default=10.0, gt=0)
+    MAX_PDF_PAGES: int = Field(default=10, gt=0)
+    PDF_RENDER_DPI: int = Field(default=150, ge=72, le=300)
+    MAX_SPREADSHEET_ROWS: int = Field(default=500, gt=0)
+    MAX_EXTRACTED_TEXT_CHARS: int = Field(default=20000, gt=0)
     MAX_FILES_PER_BATCH: int = Field(default=10, gt=0)
     RATE_LIMIT_PER_MINUTE: int = Field(default=10, gt=0)
     CREDITS_PER_REQUEST: int = Field(default=1, gt=0)
@@ -60,6 +65,10 @@ class Settings(BaseSettings):
     @property
     def max_image_bytes(self) -> int:
         return int(self.MAX_IMAGE_MB * 1024 * 1024)
+
+    @property
+    def max_document_bytes(self) -> int:
+        return int(self.MAX_DOCUMENT_MB * 1024 * 1024)
 
     @property
     def ai_model(self) -> str:

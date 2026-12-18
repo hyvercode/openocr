@@ -1,8 +1,9 @@
 (function () {
   "use strict";
 
-  var ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
-  var MAX_BYTES = 5 * 1024 * 1024;
+  var ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  var ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf|xlsx|xlsm|xls|csv)$/i;
+  var MAX_BYTES = 10 * 1024 * 1024;
   var MAX_FILES = 10;
   var STORAGE_KEY = "saas_ocr_api_key";
 
@@ -388,9 +389,19 @@
       var top = document.createElement("div");
       top.className = "file-item-top";
 
-      var img = document.createElement("img");
-      img.src = item.previewUrl;
-      img.alt = item.file.name;
+      var preview;
+      if (item.file.type.indexOf("image/") === 0) {
+        preview = document.createElement("img");
+        preview.src = item.previewUrl;
+        preview.alt = item.file.name;
+      } else {
+        preview = document.createElement("div");
+        preview.className = "file-thumb";
+        var extParts = item.file.name.split(".");
+        preview.textContent = (
+          extParts.length > 1 ? extParts[extParts.length - 1] : "FILE"
+        ).toUpperCase();
+      }
 
       var info = document.createElement("div");
       info.className = "file-item-info";
@@ -400,7 +411,7 @@
       var meta = document.createElement("p");
       meta.className = "file-meta";
       meta.textContent =
-        item.file.type + " · " + formatBytes(item.file.size);
+        (item.file.type || "document") + " · " + formatBytes(item.file.size);
       info.appendChild(name);
       info.appendChild(meta);
 
@@ -410,7 +421,7 @@
       remove.textContent = "Remove";
       remove.setAttribute("data-file-id", String(item.id));
 
-      top.appendChild(img);
+      top.appendChild(preview);
       top.appendChild(info);
       top.appendChild(remove);
 
@@ -484,12 +495,22 @@
     });
   }
 
+  function isAllowedFile(file) {
+    return (
+      ALLOWED_IMAGE_TYPES.indexOf(file.type) !== -1 ||
+      ALLOWED_EXTENSIONS.test(file.name || "")
+    );
+  }
+
   function validateFile(file) {
-    if (ALLOWED_TYPES.indexOf(file.type) === -1) {
-      return "Unsupported file type. Please choose a JPEG, PNG or WEBP image.";
+    if (!isAllowedFile(file)) {
+      return (
+        "Unsupported file type. Please choose JPEG, PNG, WEBP, PDF, " +
+        "XLSX, XLS or CSV."
+      );
     }
     if (file.size > MAX_BYTES) {
-      return "File is larger than 5 MB. Please choose a smaller image.";
+      return "File is larger than 10 MB. Please choose a smaller file.";
     }
     return null;
   }

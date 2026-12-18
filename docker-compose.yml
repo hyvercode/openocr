@@ -13,11 +13,14 @@ services:
     environment:
       DATABASE_TYPE: SQL
       DATABASE_URL: sqlite+aiosqlite:////data/ocr.db
-      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://ollama:11434}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - ocr_data:/data
+    depends_on:
+      ollama-pull:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -29,20 +32,35 @@ services:
       retries: 3
       start_period: 10s
 
-  # Optional Ollama container. Start with:
-  #   docker compose --profile with-ollama up -d
-  # and set DOCKER_OLLAMA_BASE_URL=http://ollama:11434 in .env or the shell.
-  # On Apple Silicon, host Ollama (default above) is usually much faster.
   ollama:
     image: ollama/ollama:latest
     container_name: saas-ocr-ollama
-    profiles:
-      - with-ollama
     restart: unless-stopped
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Pulls OLLAMA_MODEL (default qwen3-vl:8b) automatically on `docker compose up`.
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: saas-ocr-ollama-pull
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3-vl:8b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "ollama pull \"$${OLLAMA_MODEL:-qwen3-vl:8b}\""
+    restart: "no"
 
 volumes:
   ocr_data:

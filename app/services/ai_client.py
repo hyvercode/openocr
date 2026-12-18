@@ -171,7 +171,7 @@ async def _post_json(
 
 async def _call_ollama(
     prompt: str,
-    image_base64: Optional[str],
+    images_base64: List[str],
     json_mode: bool,
 ) -> Dict[str, Any]:
     payload: Dict[str, Any] = {
@@ -184,8 +184,8 @@ async def _call_ollama(
             "num_predict": settings.OLLAMA_NUM_PREDICT,
         },
     }
-    if image_base64:
-        payload["images"] = [image_base64]
+    if images_base64:
+        payload["images"] = images_base64
     if json_mode:
         payload["format"] = "json"
 
@@ -230,21 +230,23 @@ def _guess_image_mime(image_base64: str) -> str:
 
 
 def _build_openai_content(
-    prompt: str, image_base64: Optional[str]
+    prompt: str, images_base64: List[str]
 ) -> Any:
-    if not image_base64:
+    if not images_base64:
         return prompt
 
-    mime = _guess_image_mime(image_base64)
-    return [
-        {"type": "text", "text": prompt},
-        {
-            "type": "image_url",
-            "image_url": {
-                "url": f"data:{mime};base64,{image_base64}",
-            },
-        },
-    ]
+    content: List[Dict[str, Any]] = [{"type": "text", "text": prompt}]
+    for image_base64 in images_base64:
+        mime = _guess_image_mime(image_base64)
+        content.append(
+            {
+                "type": "image_url",
+                "image_url": {
+                    "url": f"data:{mime};base64,{image_base64}",
+                },
+            }
+        )
+    return content
 
 
 def _extract_openai_text(data: Dict[str, Any]) -> str:
@@ -272,7 +274,7 @@ def _extract_openai_text(data: Dict[str, Any]) -> str:
 
 async def _call_openai(
     prompt: str,
-    image_base64: Optional[str],
+    images_base64: List[str],
     json_mode: bool,
 ) -> Dict[str, Any]:
     payload: Dict[str, Any] = {
@@ -280,7 +282,7 @@ async def _call_openai(
         "messages": [
             {
                 "role": "user",
-                "content": _build_openai_content(prompt, image_base64),
+                "content": _build_openai_content(prompt, images_base64),
             }
         ],
         "temperature": 0.0,
@@ -319,15 +321,19 @@ async def generate(
     prompt: str,
     *,
     image_base64: Optional[str] = None,
+    images_base64: Optional[List[str]] = None,
     json_mode: bool = False,
 ) -> Dict[str, Any]:
     """Generate text with the configured provider.
 
     Returns a dict with ``text``, ``tokens_used`` and ``model`` keys.
     """
+    images: List[str] = list(images_base64 or [])
+    if image_base64:
+        images.insert(0, image_base64)
     if settings.AI_PROVIDER == AIProvider.OPENAI:
-        return await _call_openai(prompt, image_base64, json_mode)
-    return await _call_ollama(prompt, image_base64, json_mode)
+        return await _call_openai(prompt, images, json_mode)
+    return await _call_ollama(prompt, images, json_mode)
 
 
 async def call_ollama(payload: Dict[str, Any]) -> Dict[str, Any]:

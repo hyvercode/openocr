@@ -6,8 +6,7 @@ from app.services.ai_client import (
     AIError,
     AIResponseError,
     AIUpstreamError,
-    extract_json,
-    generate,
+    generate_json,
 )
 from app.services.quota_manager import QuotaManager
 
@@ -61,10 +60,9 @@ async def perform_ocr(
         instructions,
         document_text=document_text,
     )
-    result = await generate(
+    result = await generate_json(
         prompt,
         images_base64=images,
-        json_mode=True,
     )
 
     raw_response = result["text"]
@@ -83,7 +81,7 @@ async def perform_ocr(
         else fields_summary
     )
     try:
-        parsed = extract_json(raw_response)
+        parsed = result["parsed"]
         if (
             isinstance(parsed, dict)
             and "status" in parsed

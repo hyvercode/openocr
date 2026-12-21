@@ -1,12 +1,15 @@
 import asyncio
 import base64
 import json
+import logging
 import re
 from typing import Any, Dict, List, Optional
 
 import httpx
 
 from app.core.config import AIProvider, settings
+
+logger = logging.getLogger(__name__)
 
 
 class AIError(Exception):
@@ -59,21 +62,145 @@ async def close_ai_client() -> None:
         _http_client = None
 
 
+def _strip_think_tags(text: str) -> str:
+    return re.sub(
+        r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE
+    )
+
+
+def _preview(raw: str, limit: int = 200) -> str:
+    collapsed = " ".join(raw.split())
+    if len(collapsed) > limit:
+        return collapsed[:limit] + "..."
+    return collapsed
+
+
+def _close_json_prefix(s: str) -> Optional[str]:
+    """Close an unterminated JSON prefix, or None if it cannot start one."""
+    stripped = s.strip()
+    if not stripped or stripped[0] not in ("{", "["):
+        return None
+    stack: List[str] = []
+    in_string = False
+    escape = False
+    for ch in stripped:
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == "{":
+            stack.append("}")
+        elif ch == "[":
+            stack.append("]")
+        elif ch in ("}", "]"):
+            if stack and stack[-1] == ch:
+                stack.pop()
+    out = stripped
+    if in_string:
+        out += '"'
+    out = out.rstrip()
+    while out.endswith(","):
+        out = out[:-1].rstrip()
+    while stack:
+        out += stack.pop()
+    return out
+
+
+def _cut_to_last_top_level_comma(s: str) -> Optional[str]:
+    """Drop the trailing incomplete entry of a JSON prefix."""
+    depth = 0
+    in_string = False
+    escape = False
+    last_comma = -1
+    for index, ch in enumerate(s):
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in ("{", "["):
+            depth += 1
+        elif ch in ("}", "]"):
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 1:
+            last_comma = index
+    if last_comma == -1:
+        return None
+    return s[:last_comma]
+
+
+def _salvage_truncated_json(candidate: str) -> Any:
+    """Parse a truncated JSON object/array, keeping complete fields."""
+    s = re.sub(r"\s*```\s*$", "", candidate.strip())
+    for _ in range(32):
+        closed = _close_json_prefix(s)
+        if closed is not None:
+            try:
+                parsed = json.loads(closed)
+            except json.JSONDecodeError:
+                pass
+            else:
+                if isinstance(parsed, (dict, list)):
+                    return parsed
+        cut = _cut_to_last_top_level_comma(s)
+        if cut is None:
+            break
+        s = cut
+    raise json.JSONDecodeError("truncated JSON could not be salvaged", candidate, 0)
+
+
 def extract_json(raw: str) -> Any:
-    text = raw.strip()
+    text = _strip_think_tags(raw).strip()
+    if not text:
+        raise AIResponseError("Model did not return valid JSON.")
+
+    fenced = re.search(
+        r"```(?:json)?\s*(\{.*?\}|\[.*?\])\s*```",
+        text,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    if fenced is not None:
+        try:
+            return json.loads(fenced.group(1))
+        except json.JSONDecodeError:
+            pass
+
     text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\s*```$", "", text)
+    text = re.sub(r"\s*```\s*$", "", text)
 
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        start, end = text.find("{"), text.rfind("}")
+        pass
+
+    for open_ch, close_ch in (("{", "}"), ("[", "]")):
+        start, end = text.find(open_ch), text.rfind(close_ch)
         if start != -1 and end > start:
             try:
                 return json.loads(text[start : end + 1])
             except json.JSONDecodeError:
-                pass
-        raise AIResponseError("Model did not return valid JSON.")
+                continue
+    for open_ch in ("{", "["):
+        start = text.find(open_ch)
+        if start != -1:
+            try:
+                return _salvage_truncated_json(text[start:])
+            except json.JSONDecodeError:
+                continue
+    raise AIResponseError(
+        f"Model did not return valid JSON. Got: {_preview(raw)}"
+    )
 
 
 def _error_detail(response: httpx.Response) -> str:
@@ -211,6 +338,7 @@ async def _call_ollama(
         "text": text,
         "tokens_used": tokens_used,
         "model": data.get("model") or settings.ai_model,
+        "done_reason": data.get("done_reason"),
     }
 
 
@@ -314,6 +442,7 @@ async def _call_openai(
         "text": text,
         "tokens_used": tokens_used,
         "model": data.get("model") or settings.ai_model,
+        "done_reason": None,
     }
 
 
@@ -334,6 +463,59 @@ async def generate(
     if settings.AI_PROVIDER == AIProvider.OPENAI:
         return await _call_openai(prompt, images, json_mode)
     return await _call_ollama(prompt, images, json_mode)
+
+
+async def generate_json(
+    prompt: str,
+    *,
+    image_base64: Optional[str] = None,
+    images_base64: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Generate with JSON mode plus one text-only repair retry.
+
+    Vision models such as ``deepseek-ocr`` sometimes return plain OCR
+    prose (or a truncated object when the context budget is hit) despite
+    ``format=json``. The repair call drops the images and asks the same
+    model to reformat its own output, which the text path handles well.
+    Returns the ``generate()`` dict with an extra ``parsed`` key.
+    """
+    images: List[str] = list(images_base64 or [])
+    if image_base64:
+        images.insert(0, image_base64)
+
+    result = await generate(prompt, images_base64=images, json_mode=True)
+    raw = result.get("text") or ""
+    try:
+        result["parsed"] = extract_json(raw)
+        return result
+    except AIResponseError as exc:
+        first_error = exc
+        logger.warning(
+            "First JSON parse failed (done_reason=%s): %s",
+            result.get("done_reason"),
+            _preview(raw),
+        )
+
+    repair_prompt = (
+        "Convert the following model output into ONLY a single valid JSON "
+        "object. Do not include markdown, commentary, or extra text. "
+        "Use null for missing values.\n\n"
+        f"Model output:\n{raw[:4000]}"
+    )
+    try:
+        repaired = await generate(repair_prompt, json_mode=True)
+    except AIError:
+        raise first_error from None
+    try:
+        parsed = extract_json(repaired.get("text") or "")
+    except AIResponseError:
+        raise first_error from None
+    result["text"] = repaired.get("text")
+    result["tokens_used"] = int(result.get("tokens_used") or 0) + int(
+        repaired.get("tokens_used") or 0
+    )
+    result["parsed"] = parsed
+    return result
 
 
 async def call_ollama(payload: Dict[str, Any]) -> Dict[str, Any]:

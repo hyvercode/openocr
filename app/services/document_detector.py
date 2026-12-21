@@ -2,7 +2,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.ai_client import AIResponseError, extract_json, generate
+from app.services.ai_client import AIResponseError, generate_json
 from app.services.presets import PRESETS, get_preset, list_presets
 from app.services.quota_manager import QuotaManager
 
@@ -52,10 +52,9 @@ async def detect_document_type(
     if image_base64:
         images.insert(0, image_base64)
 
-    result = await generate(
+    result = await generate_json(
         _build_detection_prompt(document_text),
         images_base64=images,
-        json_mode=True,
     )
 
     raw = result["text"]
@@ -65,7 +64,7 @@ async def detect_document_type(
         if not isinstance(raw, str) or not raw.strip():
             raise AIResponseError("Model returned an empty detection response.")
 
-        parsed = extract_json(raw)
+        parsed = result["parsed"]
         if not isinstance(parsed, dict):
             raise AIResponseError("Model returned an unexpected detection result.")
     except AIResponseError:

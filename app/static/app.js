@@ -75,6 +75,14 @@
       docType: "Document type",
       targetFields: "Target fields",
       additional: "Additional fields",
+      extraPh: "new_field_name",
+      addField: "Add",
+      editField: "Edit",
+      saveField: "Save",
+      removeField: "Remove field {name}",
+      invalidField: "Field names may only contain letters, numbers, and underscores (max 40 characters).",
+      duplicateField: "That field is already in the list.",
+      emptyField: "Type a field name first.",
       unsupported: "Unsupported file type. Please choose JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS or CSV.",
       tooBig: "File is larger than 10 MB. Please choose a smaller file.",
       maxFiles: "Maximum 10 files per batch.",
@@ -170,6 +178,14 @@
       docType: "Tipe dokumen",
       targetFields: "Field target",
       additional: "Field tambahan",
+      extraPh: "nama_field_baru",
+      addField: "Tambah",
+      editField: "Ubah",
+      saveField: "Simpan",
+      removeField: "Hapus field {name}",
+      invalidField: "Nama field hanya boleh huruf, angka, dan garis bawah (maks 40 karakter).",
+      duplicateField: "Field itu sudah ada di daftar.",
+      emptyField: "Ketik nama field dulu.",
       unsupported: "Tipe file tidak didukung. Pilih JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS atau CSV.",
       tooBig: "File lebih besar dari 10 MB. Pilih file yang lebih kecil.",
       maxFiles: "Maksimal 10 file per batch.",
@@ -233,7 +249,13 @@
     }
     var themeBtn = document.getElementById("theme-btn");
     if (themeBtn) {
-      themeBtn.textContent = theme === "dark" ? t("themeToLight") : t("themeToDark");
+      var label = theme === "dark" ? t("themeToLight") : t("themeToDark");
+      themeBtn.setAttribute("aria-label", label);
+      themeBtn.setAttribute("title", label);
+      var sun = document.getElementById("theme-icon-sun");
+      var moon = document.getElementById("theme-icon-moon");
+      if (sun) sun.classList.toggle("hidden", theme !== "dark");
+      if (moon) moon.classList.toggle("hidden", theme !== "light");
     }
   }
 
@@ -457,7 +479,8 @@
 
       var note = document.createElement("span");
       note.className = "verified-note";
-      note.textContent = item.note || "";
+      note.textContent =
+        (currentLang === "en" && item.note_en ? item.note_en : item.note) || "";
 
       li.appendChild(badge);
       li.appendChild(name);
@@ -514,6 +537,7 @@
     if (langId) langId.classList.toggle("active", currentLang === "id");
     if (langEn) langEn.classList.toggle("active", currentLang === "en");
     applyTheme(currentTheme());
+    renderVerifiedModels();
     if (selectedFiles.length) renderFileList();
     selectedFiles.forEach(function (item) {
       updateDetectEl(item);
@@ -735,6 +759,144 @@
       });
   }
 
+  var FIELD_NAME_PATTERN = /^[a-zA-Z0-9_]{1,40}$/;
+
+  function showChipHint(item, message) {
+    if (!item.chipHintEl) return;
+    if (!message) {
+      item.chipHintEl.textContent = "";
+      item.chipHintEl.classList.add("hidden");
+      return;
+    }
+    item.chipHintEl.textContent = message;
+    item.chipHintEl.classList.remove("hidden");
+  }
+
+  function renderExtraChips(item) {
+    if (!item.chipListEl) return;
+    item.chipListEl.textContent = "";
+    (item.extraFields || []).forEach(function (name, index) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+
+      var label = document.createElement("span");
+      label.className = "chip-label";
+      label.textContent = name;
+
+      var editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "chip-btn";
+      editBtn.textContent = t("editField");
+
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "chip-btn chip-del";
+      delBtn.textContent = "×";
+      delBtn.setAttribute("aria-label", t("removeField", { name: name }));
+
+      editBtn.addEventListener("click", function () {
+        startChipEdit(item, index);
+      });
+      delBtn.addEventListener("click", function () {
+        item.extraFields.splice(index, 1);
+        showChipHint(item, "");
+        renderExtraChips(item);
+      });
+
+      chip.appendChild(label);
+      chip.appendChild(editBtn);
+      chip.appendChild(delBtn);
+      item.chipListEl.appendChild(chip);
+    });
+  }
+
+  function startChipEdit(item, index) {
+    if (!item.chipListEl) return;
+    var chips = item.chipListEl.querySelectorAll
+      ? item.chipListEl.querySelectorAll(".chip")
+      : [];
+    var chip = chips[index];
+    if (!chip) {
+      renderExtraChips(item);
+      return;
+    }
+    var label = chip.querySelector(".chip-label");
+    var editBtn = chip.querySelector(".chip-btn:not(.chip-del)");
+    if (!label || !editBtn) return;
+
+    var input = document.createElement("input");
+    input.type = "text";
+    input.className = "chip-edit-input";
+    input.maxLength = 40;
+    input.value = item.extraFields[index];
+    chip.replaceChild(input, label);
+    editBtn.textContent = t("saveField");
+    input.focus();
+    if (input.setSelectionRange) {
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+
+    function finish(save) {
+      var next = input.value.trim();
+      if (!save) {
+        renderExtraChips(item);
+        return;
+      }
+      if (!FIELD_NAME_PATTERN.test(next)) {
+        showChipHint(item, t("invalidField"));
+        input.focus();
+        return;
+      }
+      if (item.extraFields.some(function (name, i) { return i !== index && name === next; })) {
+        showChipHint(item, t("duplicateField"));
+        input.focus();
+        return;
+      }
+      item.extraFields[index] = next;
+      showChipHint(item, "");
+      renderExtraChips(item);
+    }
+
+    editBtn.onclick = function () {
+      finish(true);
+    };
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === "Escape") {
+        finish(false);
+      }
+    });
+    input.addEventListener("blur", function () {
+      if (input.isConnected) finish(true);
+    });
+  }
+
+  function commitExtraField(item) {
+    var input = item.extraInputEl;
+    if (!input) return;
+    var name = (input.value || "").trim();
+    if (!name) {
+      showChipHint(item, t("emptyField"));
+      return;
+    }
+    if (!FIELD_NAME_PATTERN.test(name)) {
+      showChipHint(item, t("invalidField"));
+      return;
+    }
+    if ((item.extraFields || []).indexOf(name) !== -1) {
+      showChipHint(item, t("duplicateField"));
+      return;
+    }
+    if (!Array.isArray(item.extraFields)) item.extraFields = [];
+    item.extraFields.push(name);
+    item.extraDraft = "";
+    input.value = "";
+    showChipHint(item, "");
+    renderExtraChips(item);
+  }
+
   function renderFileList() {
     fileList.textContent = "";
     if (!selectedFiles.length) {
@@ -813,20 +975,45 @@
       fieldsField.appendChild(checklist);
       fieldsField.appendChild(checklistHint);
 
-      var extraField = document.createElement("label");
-      extraField.className = "field compact";
+      var extraField = document.createElement("div");
+      extraField.className = "field compact wide";
       var extraSpan = document.createElement("span");
       extraSpan.textContent = t("additional");
+      var chipList = document.createElement("div");
+      chipList.className = "chip-list";
+      var chipHint = document.createElement("small");
+      chipHint.className = "chip-hint hidden";
+      var chipRow = document.createElement("div");
+      chipRow.className = "chip-add-row";
       var extraInput = document.createElement("input");
       extraInput.type = "text";
-      extraInput.className = "file-extra-fields";
-      extraInput.placeholder = "custom_field_1, custom_field_2";
-      extraInput.value = item.extraFields || "";
+      extraInput.className = "file-extra-input";
+      extraInput.placeholder = t("extraPh");
+      extraInput.maxLength = 40;
+      extraInput.value = item.extraDraft || "";
+      extraInput.setAttribute("aria-label", t("additional"));
+      var addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "btn ghost small";
+      addBtn.textContent = t("addField");
       extraInput.addEventListener("input", function () {
-        item.extraFields = extraInput.value;
+        item.extraDraft = extraInput.value;
       });
+      extraInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commitExtraField(item);
+        }
+      });
+      addBtn.addEventListener("click", function () {
+        commitExtraField(item);
+      });
+      chipRow.appendChild(extraInput);
+      chipRow.appendChild(addBtn);
       extraField.appendChild(extraSpan);
-      extraField.appendChild(extraInput);
+      extraField.appendChild(chipList);
+      extraField.appendChild(chipRow);
+      extraField.appendChild(chipHint);
 
       settings.appendChild(typeField);
       settings.appendChild(detectEl);
@@ -842,7 +1029,10 @@
       item.detectEl = detectEl;
       item.checklistEl = checklist;
       item.checklistHintEl = checklistHint;
+      item.chipListEl = chipList;
+      item.chipHintEl = chipHint;
       item.extraInputEl = extraInput;
+      renderExtraChips(item);
 
       populateSelect(select, item.documentType, item.documentTypeLabel);
       renderItemChecklist(item);
@@ -914,7 +1104,7 @@
         detectKind: "",
         checklistFields: [],
         checkedFields: {},
-        extraFields: ""
+        extraFields: []
       };
       selectedFiles.push(item);
       added.push(item);
@@ -1208,16 +1398,6 @@
     resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function parseFieldList(raw) {
-    if (!raw) return [];
-    return raw
-      .split(",")
-      .map(function (part) {
-        return part.trim();
-      })
-      .filter(Boolean);
-  }
-
   function collectItemFields(item) {
     var fields = [];
     var seen = {};
@@ -1229,7 +1409,7 @@
     item.checklistFields.forEach(function (field) {
       if (item.checkedFields[field] !== false) add(field);
     });
-    parseFieldList(item.extraFields || "").forEach(add);
+    (item.extraFields || []).forEach(add);
     return fields;
   }
 

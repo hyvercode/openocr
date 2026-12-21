@@ -14,13 +14,6 @@ MODEL_VERIFICATION = [
         "verified_at": "2026-12-21",
     },
     {
-        "model": "qwen3-vl-ocr:8b",
-        "status": "tidak_lolos",
-        "tested_files": ["example/KTP.jpg", "example/KK_new.jpg"],
-        "note": "KK 11/11 field + array anggota keluarga, tetapi KTP gagal JSON valid dua kali (budget 4096 dan 16384, done_reason=length).",
-        "verified_at": "2026-12-21",
-    },
-    {
         "model": "deepseek-ocr:latest",
         "status": "tidak_lolos",
         "tested_files": ["example/KTP.jpg", "example/KK_new.jpg"],
@@ -49,17 +42,10 @@ MODEL_VERIFICATION = [
         "verified_at": "2026-12-21",
     },
     {
-        "model": "gemma4-ui:12b",
+        "model": "minicpm-v:8b",
         "status": "tidak_lolos",
         "tested_files": ["example/KTP.jpg", "example/KK_new.jpg"],
-        "note": "KK 11/11 tapi sangat lambat (~13 menit) dan NIK anggota keluarga terhalusinasi (berurutan). KTP gagal JSON.",
+        "note": "KTP 14/14 terisi dalam 6 detik tapi halusinasi (NIK 13 digit, nama/tanggal tidak valid). KK terpotong di 16384 token, berulang-ulang.",
         "verified_at": "2026-12-21",
-    },
-    {
-        "model": "gemma4-coder:12b",
-        "status": "tidak_lolos",
-        "tested_files": ["example/KTP.jpg", "example/KK_new.jpg"],
-        "note": "Keduanya gagal JSON valid (done_reason=length, budget 4096 habis).",
-        "verified_at": "2026-12-21",
-    },
+    }
 ]

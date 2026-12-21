@@ -16,3 +16,19 @@ def test_slip_gaji_preset_exists():
 def test_slip_gaji_aliases():
     assert get_preset("payslip").id == "slip_gaji"
     assert get_preset("slipgaji").id == "slip_gaji"
+
+
+def test_reimbursement_preset_exists():
+    preset = get_preset("reimbursement")
+    assert preset is not None
+    assert preset.id == "reimbursement"
+    assert "expenses" in preset.target_fields
+    assert "total_amount" in preset.target_fields
+    assert "approved_by" in preset.target_fields
+    assert "reimbursement" in PRESET_ORDER
+    assert any(p.id == "reimbursement" for p in list_presets())
+
+
+def test_reimbursement_aliases():
+    assert get_preset("reimburse").id == "reimbursement"
+    assert get_preset("expense_claim").id == "reimbursement"

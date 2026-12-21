@@ -106,7 +106,7 @@ Supported uploads: JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS, and CSV. PDF text
 ### Document presets
 `GET /v1/ocr/presets` lists built-in templates. Pass `document_type=<preset_id>` to `/process` or `/process-batch` to auto-use its fields and instructions (user-supplied `target_fields` override them).
 
-- **Keuangan & Multifinance**: `ktp`, `kk`, `npwp`, `paspor`, `bpkb_stnk`, `invoice`, `kuitansi`, `mutasi_rekening`, `buku_tabungan`, `rekening_koran`
+- **Keuangan & Multifinance**: `ktp`, `kk`, `npwp`, `paspor`, `bpkb_stnk`, `invoice`, `kuitansi`, `reimbursement`, `mutasi_rekening`, `buku_tabungan`, `rekening_koran`
 - **Operasional & Logistik**: `surat_jalan`, `label_pengiriman`, `plat_nomor`
 - **Hukum, HR & Arsip**: `kontrak`, `cv`, `slip_gaji`, `sertifikat`, `formulir`, `arsip_dokumen`
 - **Aksesibilitas & Media**: `teks_cetak`

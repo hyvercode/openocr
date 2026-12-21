@@ -174,6 +174,33 @@ PRESETS: Dict[str, OcrPreset] = {
             "for dates."
         ),
     ),
+    "reimbursement": OcrPreset(
+        id="reimbursement",
+        label="Form Reimbursement",
+        category=KEUANGAN,
+        description="Form klaim penggantian biaya karyawan untuk "
+        "rekonsiliasi dan persetujuan finance.",
+        target_fields=[
+            "form_number",
+            "employee_name",
+            "employee_id",
+            "department",
+            "position",
+            "submission_date",
+            "purpose",
+            "expenses",
+            "total_amount",
+            "payment_method",
+            "approved_by",
+        ],
+        instructions=(
+            "The document is an employee expense reimbursement form. Return "
+            "expenses as an array of objects with keys date, description and "
+            "amount. total_amount is the claimed total. Return monetary "
+            "amounts as numbers without thousands separators, keeping the "
+            "decimal separator. Use YYYY-MM-DD for dates."
+        ),
+    ),
     "mutasi_rekening": OcrPreset(
         id="mutasi_rekening",
         label="Mutasi Rekening",
@@ -531,6 +558,7 @@ PRESET_ORDER = [
     "bpkb_stnk",
     "invoice",
     "kuitansi",
+    "reimbursement",
     "mutasi_rekening",
     "buku_tabungan",
     "rekening_koran",
@@ -561,6 +589,8 @@ def get_preset(preset_id: Optional[str]) -> Optional[OcrPreset]:
         "lainnya": "other",
         "lain": "other",
         "custom": "other",
+        "reimburse": "reimbursement",
+        "expense_claim": "reimbursement",
         "slipgaji": "slip_gaji",
         "payslip": "slip_gaji",
         "salary_slip": "slip_gaji",

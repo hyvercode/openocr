@@ -203,6 +203,44 @@
       });
   }
 
+  function loadVerifiedModels() {
+    var card = document.getElementById("verified-models-card");
+    var list = document.getElementById("verified-models");
+    if (!card || !list) return;
+    fetch("/v1/ocr/models/verified")
+      .then(function (response) {
+        return response.ok ? response.json() : null;
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.models) || !data.models.length) return;
+        list.textContent = "";
+        data.models.forEach(function (item) {
+          var li = document.createElement("li");
+          li.className = "verified-item " + (item.status === "lolos" ? "pass" : "fail");
+
+          var badge = document.createElement("span");
+          badge.className = "verified-badge";
+          badge.textContent = item.status === "lolos" ? "Lolos uji" : "Tidak lolos";
+
+          var name = document.createElement("strong");
+          name.textContent = item.model;
+
+          var note = document.createElement("span");
+          note.className = "verified-note";
+          note.textContent = item.note || "";
+
+          li.appendChild(badge);
+          li.appendChild(name);
+          li.appendChild(note);
+          list.appendChild(li);
+        });
+        card.classList.remove("hidden");
+      })
+      .catch(function () {
+        // Verification list is informational; hide it when unavailable.
+      });
+  }
+
   function populateSelect(select, value, fallbackLabel) {
     select.textContent = "";
     var general = document.createElement("option");
@@ -1119,6 +1157,7 @@
 
   requestIdInput.value = generateRequestId();
   loadPresets();
+  loadVerifiedModels();
 
   try {
     var savedKey = localStorage.getItem(STORAGE_KEY);

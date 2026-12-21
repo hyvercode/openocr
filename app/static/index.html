@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Open OCR — Document Extraction</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261219" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261221b" />
 </head>
 
 <body>
@@ -102,6 +102,14 @@
       </div>
     </form>
 
+    <section id="verified-models-card" class="card hidden" aria-live="polite">
+      <div class="section-head">
+        <h2>Model terverifikasi</h2>
+        <span class="hint">Hasil uji OCR lokal memakai file di folder example/</span>
+      </div>
+      <ul id="verified-models" class="verified-list"></ul>
+    </section>
+
     <section id="result-card" class="card result hidden" aria-live="polite">
       <div class="section-head">
         <h2>Result</h2>
@@ -155,7 +163,7 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=20261219" defer></script>
+  <script src="/static/app.js?v=20261221" defer></script>
 </body>
 
 </html>

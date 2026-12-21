@@ -16,6 +16,7 @@ from app.services.document_loader import (
     ProcessedDocument,
     load_document,
 )
+from app.services.model_verification import MODEL_VERIFICATION
 from app.services.ocr_service import OcrError, perform_ocr
 from app.services.presets import OcrPreset, get_preset, list_presets
 from app.services.translation import translate_text
@@ -176,6 +177,11 @@ async def _prepare_uploads(
 @router.get("/presets", summary="List built-in document presets")
 async def get_presets() -> Dict[str, object]:
     return {"presets": [preset.to_dict() for preset in list_presets()]}
+
+
+@router.get("/models/verified", summary="Local OCR models that passed verification")
+async def get_verified_models() -> Dict[str, object]:
+    return {"models": MODEL_VERIFICATION}
 
 
 @router.post("/detect", summary="Auto-detect document type")

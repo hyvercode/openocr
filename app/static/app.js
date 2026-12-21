@@ -6,6 +6,236 @@
   var MAX_BYTES = 10 * 1024 * 1024;
   var MAX_FILES = 10;
   var STORAGE_KEY = "open_ocr_api_key";
+  var LANG_KEY = "open_ocr_lang";
+  var THEME_KEY = "open_ocr_theme";
+
+  var I18N = {
+    en: {
+      docTitle: "Open OCR — Document Extraction",
+      heroTitle: "Extract structured data from any document",
+      heroSub: "Upload an image, choose the fields you need, and let the OCR model return clean JSON.",
+      themeToLight: "Light mode",
+      themeToDark: "Dark mode",
+      secAuth: "1. Authenticate",
+      authHint: "Bearer API key",
+      apiKeyLabel: "API key",
+      apiKeyPh: "Paste the key printed by create_tenant.py",
+      rememberKey: "Remember key in this browser",
+      secDocs: "2. Documents & fields",
+      docsHint: "JPEG, PNG, WEBP, PDF, DOC/DOCX, XLSX, XLS, CSV · max 10 MB · up to 10 files",
+      dropTitle: 'Drop images here or <span>browse</span>',
+      dropSub: "Images, PDF, DOC/DOCX, and Excel/CSV files supported. Each file gets its own auto-detected document type and field checklist.",
+      secOpts: "3. Extraction options",
+      optsHint: "Optional fields",
+      instrLabel: "Instructions",
+      instrPh: "e.g. Amounts are in IDR. Use YYYY-MM-DD for dates.",
+      reqIdLabel: "Request ID",
+      reqIdNote: "Unique identifier echoed back in the response.",
+      stepPrepare: "Preparing request",
+      stepValidate: "Uploading, validating image & quota",
+      stepOcr: "Running OCR model",
+      stepParse: "Parsing result & saving usage",
+      submit: "Extract fields",
+      processing: "Processing…",
+      reset: "Reset",
+      verifiedTitle: "Verified models",
+      verifiedHint: "Local OCR test results using files in the example/ folder",
+      passBadge: "Passed",
+      failBadge: "Failed",
+      resultTitle: "Result",
+      showJson: "Show JSON",
+      hideJson: "Hide JSON",
+      copyJson: "Copy JSON",
+      copied: "Copied",
+      copyFail: "Could not copy JSON to the clipboard.",
+      readAloud: "Read aloud",
+      readAloudBtn: "Read aloud",
+      stopBtn: "Stop",
+      translateTo: "Translate to",
+      translateBtn: "Translate",
+      translating: "Translating…",
+      translateHead: "Translation",
+      processingDoc: "Processing document",
+      processingN: "Processing {n} documents",
+      runningOcr: "Running OCR model",
+      runningOcrN: "Running OCR model ({n} documents)",
+      completed: "Completed",
+      failed: "Failed",
+      generalCustom: "General (custom fields)",
+      noPreset: "No preset fields. Use Additional fields, or leave empty to extract all text.",
+      manualHint: "Additional fields can be filled in manually below.",
+      checklistHint: "Check or uncheck the fields to extract.",
+      needKeyDetect: "Enter your API key to auto-detect the document type.",
+      detecting: "Detecting document type…",
+      detectNoType: "Detection returned no document type.",
+      detected: "Detected: {label}{pct}",
+      detectFail: "Auto-detect failed: {msg}",
+      chooseManual: "choose the type manually.",
+      remove: "Remove",
+      docType: "Document type",
+      targetFields: "Target fields",
+      additional: "Additional fields",
+      unsupported: "Unsupported file type. Please choose JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS or CSV.",
+      tooBig: "File is larger than 10 MB. Please choose a smaller file.",
+      maxFiles: "Maximum 10 files per batch.",
+      docFallback: "Document",
+      resultFallback: "Result",
+      requestPrefix: "Request ",
+      invalidValue: "Invalid value",
+      err400: "Invalid image or request.",
+      err401: "Invalid or missing API key.",
+      err402: "Insufficient credits.",
+      err422: "Validation failed. Check the field names and request ID.",
+      err429: "Rate limit exceeded. Please wait a moment.",
+      err502: "OCR provider is unavailable or returned an invalid response.",
+      reqFail: "Request failed.",
+      fieldCol: "Field",
+      valueCol: "Value",
+      noFields: "No fields returned.",
+      chipDocs: "Documents",
+      chipType: "Type",
+      chipModel: "Model",
+      chipTokens: "Tokens",
+      chipTime: "Time",
+      needKey: "Please enter your API key.",
+      needFile: "Please choose at least one document image first.",
+      unexpected: "Unexpected error. Please try again.",
+      needKeyTranslate: "Please enter your API key to translate.",
+      noTextTranslate: "There is no OCR text to translate.",
+      transFail: "Translation failed. Please try again.",
+      ttsNo: "Text-to-speech is not supported in this browser."
+    },
+    id: {
+      docTitle: "Open OCR — Ekstraksi Dokumen",
+      heroTitle: "Ekstrak data terstruktur dari dokumen apa pun",
+      heroSub: "Unggah gambar, pilih field yang dibutuhkan, dan biarkan model OCR mengembalikan JSON bersih.",
+      themeToLight: "Mode terang",
+      themeToDark: "Mode gelap",
+      secAuth: "1. Autentikasi",
+      authHint: "API key Bearer",
+      apiKeyLabel: "Kunci API",
+      apiKeyPh: "Tempel kunci dari create_tenant.py",
+      rememberKey: "Ingat kunci di browser ini",
+      secDocs: "2. Dokumen & field",
+      docsHint: "JPEG, PNG, WEBP, PDF, DOC/DOCX, XLSX, XLS, CSV · maks 10 MB · hingga 10 file",
+      dropTitle: 'Tarik gambar ke sini atau <span>telusuri</span>',
+      dropSub: "File gambar, PDF, DOC/DOCX, dan Excel/CSV didukung. Tiap file dapat tipe dokumen dan daftar field otomatis.",
+      secOpts: "3. Opsi ekstraksi",
+      optsHint: "Field opsional",
+      instrLabel: "Instruksi",
+      instrPh: "mis. Nominal dalam IDR. Format tanggal YYYY-MM-DD.",
+      reqIdLabel: "ID Request",
+      reqIdNote: "Pengenal unik yang dikembalikan dalam respons.",
+      stepPrepare: "Menyiapkan permintaan",
+      stepValidate: "Mengunggah, memvalidasi gambar & kuota",
+      stepOcr: "Menjalankan model OCR",
+      stepParse: "Memparsing hasil & menyimpan pemakaian",
+      submit: "Ekstrak field",
+      processing: "Memproses…",
+      reset: "Atur ulang",
+      verifiedTitle: "Model terverifikasi",
+      verifiedHint: "Hasil uji OCR lokal memakai file di folder example/",
+      passBadge: "Lolos uji",
+      failBadge: "Tidak lolos",
+      resultTitle: "Hasil",
+      showJson: "Tampilkan JSON",
+      hideJson: "Sembunyikan JSON",
+      copyJson: "Salin JSON",
+      copied: "Tersalin",
+      copyFail: "JSON gagal disalin ke clipboard.",
+      readAloud: "Bacakan",
+      readAloudBtn: "Bacakan",
+      stopBtn: "Berhenti",
+      translateTo: "Terjemahkan ke",
+      translateBtn: "Terjemahkan",
+      translating: "Menerjemahkan…",
+      translateHead: "Terjemahan",
+      processingDoc: "Memproses dokumen",
+      processingN: "Memproses {n} dokumen",
+      runningOcr: "Menjalankan model OCR",
+      runningOcrN: "Menjalankan model OCR ({n} dokumen)",
+      completed: "Selesai",
+      failed: "Gagal",
+      generalCustom: "Umum (field kustom)",
+      noPreset: "Tidak ada field preset. Gunakan field tambahan, atau kosongkan untuk mengekstrak semua teks.",
+      manualHint: "Field tambahan bisa diisi manual di bawah.",
+      checklistHint: "Centang atau uncheck field yang ingin diekstrak.",
+      needKeyDetect: "Masukkan API key untuk auto-detect tipe dokumen.",
+      detecting: "Mendeteksi tipe dokumen…",
+      detectNoType: "Deteksi tidak mengembalikan tipe dokumen.",
+      detected: "Terdeteksi: {label}{pct}",
+      detectFail: "Auto-detect gagal: {msg}",
+      chooseManual: "pilih tipe manual.",
+      remove: "Hapus",
+      docType: "Tipe dokumen",
+      targetFields: "Field target",
+      additional: "Field tambahan",
+      unsupported: "Tipe file tidak didukung. Pilih JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS atau CSV.",
+      tooBig: "File lebih besar dari 10 MB. Pilih file yang lebih kecil.",
+      maxFiles: "Maksimal 10 file per batch.",
+      docFallback: "Dokumen",
+      resultFallback: "Hasil",
+      requestPrefix: "Permintaan ",
+      invalidValue: "Nilai tidak valid",
+      err400: "Gambar atau permintaan tidak valid.",
+      err401: "API key tidak valid atau hilang.",
+      err402: "Kredit tidak cukup.",
+      err422: "Validasi gagal. Periksa nama field dan ID request.",
+      err429: "Batas laju terlampaui. Tunggu sebentar.",
+      err502: "Penyedia OCR tidak tersedia atau mengembalikan respons tidak valid.",
+      reqFail: "Permintaan gagal.",
+      fieldCol: "Field",
+      valueCol: "Nilai",
+      noFields: "Tidak ada field yang dikembalikan.",
+      chipDocs: "Dokumen",
+      chipType: "Tipe",
+      chipModel: "Model",
+      chipTokens: "Token",
+      chipTime: "Waktu",
+      needKey: "Masukkan API key Anda.",
+      needFile: "Pilih minimal satu gambar dokumen dulu.",
+      unexpected: "Kesalahan tak terduga. Coba lagi.",
+      needKeyTranslate: "Masukkan API key untuk menerjemahkan.",
+      noTextTranslate: "Tidak ada teks OCR untuk diterjemahkan.",
+      transFail: "Terjemahan gagal. Coba lagi.",
+      ttsNo: "Text-to-speech tidak didukung browser ini."
+    }
+  };
+
+  var currentLang = "id";
+  try {
+    var savedLang = localStorage.getItem(LANG_KEY);
+    if (savedLang === "en" || savedLang === "id") currentLang = savedLang;
+  } catch (err) {
+    // localStorage may be unavailable in private mode; ignore.
+  }
+
+  function t(key, vars) {
+    var str = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+    if (vars) {
+      Object.keys(vars).forEach(function (name) {
+        str = str.split("{" + name + "}").join(String(vars[name]));
+      });
+    }
+    return str;
+  }
+
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") || "dark";
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch (err) {
+      // ignore
+    }
+    var themeBtn = document.getElementById("theme-btn");
+    if (themeBtn) {
+      themeBtn.textContent = theme === "dark" ? t("themeToLight") : t("themeToDark");
+    }
+  }
 
   var form = document.getElementById("ocr-form");
   var apiKeyInput = document.getElementById("api-key");
@@ -104,7 +334,10 @@
     phaseTimers = [];
   }
 
+  var progressFileCount = 1;
+
   function startProgress(fileCount) {
+    progressFileCount = fileCount;
     clearProgressTimers();
     progressStart = Date.now();
     lastElapsed = "";
@@ -117,8 +350,8 @@
     progressSpinner.classList.remove("hidden");
     progressStatus.textContent =
       fileCount > 1
-        ? "Processing " + fileCount + " documents"
-        : "Processing document";
+        ? t("processingN", { n: fileCount })
+        : t("processingDoc");
     progressPanel.classList.remove("hidden");
 
     setStepState("prepare", "done");
@@ -133,8 +366,8 @@
         progressFill.style.width = "55%";
         progressStatus.textContent =
           fileCount > 1
-            ? "Running OCR model (" + fileCount + " documents)"
-            : "Running OCR model";
+            ? t("runningOcrN", { n: fileCount })
+            : t("runningOcr");
       }, 450)
     );
     phaseTimers.push(
@@ -163,14 +396,14 @@
         setStepState(name, "done");
       });
       progressFill.style.width = "100%";
-      progressStatus.textContent = "Completed";
+      progressStatus.textContent = t("completed");
     } else {
       var activeStep = null;
       Object.keys(stepState).forEach(function (name) {
         if (stepState[name] === "active") activeStep = name;
       });
       if (activeStep) setStepState(activeStep, "error");
-      progressStatus.textContent = "Failed";
+      progressStatus.textContent = t("failed");
     }
   }
 
@@ -203,49 +436,119 @@
       });
   }
 
-  function loadVerifiedModels() {
+  var verifiedData = null;
+
+  function renderVerifiedModels() {
     var card = document.getElementById("verified-models-card");
     var list = document.getElementById("verified-models");
     if (!card || !list) return;
+    if (!verifiedData || !verifiedData.length) return;
+    list.textContent = "";
+    verifiedData.forEach(function (item) {
+      var li = document.createElement("li");
+      li.className = "verified-item " + (item.status === "lolos" ? "pass" : "fail");
+
+      var badge = document.createElement("span");
+      badge.className = "verified-badge";
+      badge.textContent = item.status === "lolos" ? t("passBadge") : t("failBadge");
+
+      var name = document.createElement("strong");
+      name.textContent = item.model;
+
+      var note = document.createElement("span");
+      note.className = "verified-note";
+      note.textContent = item.note || "";
+
+      li.appendChild(badge);
+      li.appendChild(name);
+      li.appendChild(note);
+      list.appendChild(li);
+    });
+    card.classList.remove("hidden");
+  }
+
+  function loadVerifiedModels() {
     fetch("/v1/ocr/models/verified")
       .then(function (response) {
         return response.ok ? response.json() : null;
       })
       .then(function (data) {
         if (!data || !Array.isArray(data.models) || !data.models.length) return;
-        list.textContent = "";
-        data.models.forEach(function (item) {
-          var li = document.createElement("li");
-          li.className = "verified-item " + (item.status === "lolos" ? "pass" : "fail");
-
-          var badge = document.createElement("span");
-          badge.className = "verified-badge";
-          badge.textContent = item.status === "lolos" ? "Lolos uji" : "Tidak lolos";
-
-          var name = document.createElement("strong");
-          name.textContent = item.model;
-
-          var note = document.createElement("span");
-          note.className = "verified-note";
-          note.textContent = item.note || "";
-
-          li.appendChild(badge);
-          li.appendChild(name);
-          li.appendChild(note);
-          list.appendChild(li);
-        });
-        card.classList.remove("hidden");
+        verifiedData = data.models;
+        renderVerifiedModels();
       })
       .catch(function () {
         // Verification list is informational; hide it when unavailable.
       });
   }
 
+  function applyLang(lang) {
+    currentLang = lang === "en" ? "en" : "id";
+    try {
+      localStorage.setItem(LANG_KEY, currentLang);
+    } catch (err) {
+      // ignore
+    }
+    document.documentElement.setAttribute("lang", currentLang);
+    document.title = t("docTitle");
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-i18n]"),
+      function (el) {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      }
+    );
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-i18n-ph]"),
+      function (el) {
+        el.setAttribute("placeholder", t(el.getAttribute("data-i18n-ph")));
+      }
+    );
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-i18n-html]"),
+      function (el) {
+        el.innerHTML = t(el.getAttribute("data-i18n-html"));
+      }
+    );
+    var langId = document.getElementById("lang-id");
+    var langEn = document.getElementById("lang-en");
+    if (langId) langId.classList.toggle("active", currentLang === "id");
+    if (langEn) langEn.classList.toggle("active", currentLang === "en");
+    applyTheme(currentTheme());
+    if (selectedFiles.length) renderFileList();
+    selectedFiles.forEach(function (item) {
+      updateDetectEl(item);
+    });
+    if (lastPayload && !resultCard.classList.contains("hidden")) {
+      renderResults(lastPayload);
+    }
+    if (!progressPanel.classList.contains("hidden")) {
+      refreshProgressStatus();
+    }
+    toggleRawBtn.textContent = rawJson.classList.contains("hidden") ? t("showJson") : t("hideJson");
+    setLoading(submitBtn.disabled);
+    speakBtn.title = t("ttsNo");
+  }
+
+  function refreshProgressStatus() {
+    if (progressPanel.classList.contains("hidden")) return;
+    if (stepState.ocr === "active") {
+      progressStatus.textContent =
+        progressFileCount > 1
+          ? t("runningOcrN", { n: progressFileCount })
+          : t("runningOcr");
+      return;
+    }
+    progressStatus.textContent =
+      progressFileCount > 1
+        ? t("processingN", { n: progressFileCount })
+        : t("processingDoc");
+  }
+
   function populateSelect(select, value, fallbackLabel) {
     select.textContent = "";
     var general = document.createElement("option");
     general.value = "";
-    general.textContent = "General (custom fields)";
+    general.textContent = t("generalCustom");
     select.appendChild(general);
 
     var groups = {};
@@ -285,11 +588,11 @@
       var empty = document.createElement("span");
       empty.className = "checklist-empty";
       empty.textContent =
-        "No preset fields. Use Additional fields, or leave empty to extract all text.";
+        t("noPreset");
       container.appendChild(empty);
       if (item.checklistHintEl) {
         item.checklistHintEl.textContent =
-          "Field tambahan bisa diisi manual di bawah.";
+          t("manualHint");
       }
       return;
     }
@@ -312,7 +615,7 @@
     });
     if (item.checklistHintEl) {
       item.checklistHintEl.textContent =
-        "Centang atau uncheck field yang ingin diekstrak.";
+        t("checklistHint");
     }
   }
 
@@ -343,19 +646,40 @@
     renderItemChecklist(item);
   }
 
+  function detectTextFor(item) {
+    if (item.detectKey) {
+      if (item.detectKey === "detectFail") {
+        return t("detectFail", {
+          msg: item.detectArgs.error || t("chooseManual")
+        });
+      }
+      return t(item.detectKey, item.detectArgs);
+    }
+    return item.detectText || "";
+  }
+
   function updateDetectEl(item) {
     if (!item.detectEl) return;
-    item.detectEl.textContent = item.detectText || "";
+    var text = detectTextFor(item);
+    item.detectEl.textContent = text;
     item.detectEl.classList.remove("hidden", "loading", "success", "error");
-    if (!item.detectText) {
+    if (!text) {
       item.detectEl.classList.add("hidden");
       return;
     }
     if (item.detectKind) item.detectEl.classList.add(item.detectKind);
   }
 
-  function setItemDetect(item, text, kind) {
-    item.detectText = text || "";
+  function setItemDetect(item, text, kind, isKey, args) {
+    if (isKey) {
+      item.detectKey = text;
+      item.detectArgs = args || {};
+      item.detectText = "";
+    } else {
+      item.detectKey = "";
+      item.detectArgs = {};
+      item.detectText = text || "";
+    }
     item.detectKind = kind || "";
     updateDetectEl(item);
   }
@@ -364,16 +688,12 @@
     if (item.documentTypeManual) return;
     var apiKey = apiKeyInput.value.trim();
     if (!apiKey) {
-      setItemDetect(
-        item,
-        "Masukkan API key untuk auto-detect tipe dokumen.",
-        ""
-      );
+      setItemDetect(item, "needKeyDetect", "", true);
       return;
     }
 
     var token = ++item.detectToken;
-    setItemDetect(item, "Mendeteksi tipe dokumen…", "loading");
+    setItemDetect(item, "detecting", "loading", true);
 
     var formData = new FormData();
     formData.append("file", item.file, item.file.name);
@@ -388,7 +708,7 @@
         if (token !== item.detectToken) return;
         if (item.documentTypeManual) return;
         if (!payload || !payload.document_type) {
-          throw new Error("Deteksi tidak mengembalikan tipe dokumen.");
+          throw new Error(t("detectNoType"));
         }
         applyItemPreset(item, payload.document_type, payload, true);
         var pct =
@@ -397,16 +717,20 @@
             : "";
         setItemDetect(
           item,
-          "Terdeteksi: " + (payload.label || payload.document_type) + pct,
-          "success"
+          "detected",
+          "success",
+          true,
+          { label: payload.label || payload.document_type, pct: pct }
         );
       })
       .catch(function (error) {
         if (token !== item.detectToken) return;
         setItemDetect(
           item,
-          "Auto-detect gagal: " + (error.message || "pilih tipe manual."),
-          "error"
+          "detectFail",
+          "error",
+          true,
+          { error: error.message || "" }
         );
       });
   }
@@ -456,7 +780,7 @@
       var remove = document.createElement("button");
       remove.type = "button";
       remove.className = "btn ghost small";
-      remove.textContent = "Remove";
+      remove.textContent = t("remove");
       remove.setAttribute("data-file-id", String(item.id));
 
       top.appendChild(preview);
@@ -469,7 +793,7 @@
       var typeField = document.createElement("label");
       typeField.className = "field compact";
       var typeSpan = document.createElement("span");
-      typeSpan.textContent = "Document type";
+      typeSpan.textContent = t("docType");
       var select = document.createElement("select");
       select.className = "file-doc-type";
       typeField.appendChild(typeSpan);
@@ -481,7 +805,7 @@
       var fieldsField = document.createElement("div");
       fieldsField.className = "field compact wide";
       var fieldsSpan = document.createElement("span");
-      fieldsSpan.textContent = "Target fields";
+      fieldsSpan.textContent = t("targetFields");
       var checklist = document.createElement("div");
       checklist.className = "checklist";
       var checklistHint = document.createElement("small");
@@ -492,7 +816,7 @@
       var extraField = document.createElement("label");
       extraField.className = "field compact";
       var extraSpan = document.createElement("span");
-      extraSpan.textContent = "Additional fields";
+      extraSpan.textContent = t("additional");
       var extraInput = document.createElement("input");
       extraInput.type = "text";
       extraInput.className = "file-extra-fields";
@@ -543,12 +867,11 @@
   function validateFile(file) {
     if (!isAllowedFile(file)) {
       return (
-        "Unsupported file type. Please choose JPEG, PNG, WEBP, PDF, " +
-        "DOC, DOCX, XLSX, XLS or CSV."
+        t("unsupported")
       );
     }
     if (file.size > MAX_BYTES) {
-      return "File is larger than 10 MB. Please choose a smaller file.";
+      return t("tooBig");
     }
     return null;
   }
@@ -562,7 +885,7 @@
     var added = [];
     files.forEach(function (file) {
       if (selectedFiles.length >= MAX_FILES) {
-        errors.push("Maximum " + MAX_FILES + " files per batch.");
+        errors.push(t("maxFiles"));
         return;
       }
       var error = validateFile(file);
@@ -655,7 +978,7 @@
       .map(function (item) {
         var text = resultToText(item);
         if (!text) return "";
-        var label = item.filename || item.request_id || "Document";
+        var label = item.filename || item.request_id || t("docFallback");
         return results.length > 1 ? label + "\n" + text : text;
       })
       .filter(Boolean)
@@ -698,7 +1021,7 @@
   function setLoading(isLoading) {
     submitBtn.disabled = isLoading;
     spinner.classList.toggle("hidden", !isLoading);
-    submitLabel.textContent = isLoading ? "Processing…" : "Extract fields";
+    submitLabel.textContent = isLoading ? t("processing") : t("submit");
   }
 
   function extractErrorDetail(status, payload) {
@@ -710,7 +1033,7 @@
         var messages = payload.detail.map(function (item) {
           if (typeof item === "string") return item;
           var loc = Array.isArray(item.loc) ? item.loc.join(".") : "";
-          return (loc ? loc + ": " : "") + (item.msg || "Invalid value");
+          return (loc ? loc + ": " : "") + (item.msg || t("invalidValue"));
         });
         return status + ": " + messages.join("; ");
       }
@@ -720,14 +1043,14 @@
     }
 
     var fallback = {
-      400: "Invalid image or request.",
-      401: "Invalid or missing API key.",
-      402: "Insufficient credits.",
-      422: "Validation failed. Check the field names and request ID.",
-      429: "Rate limit exceeded. Please wait a moment.",
-      502: "OCR provider is unavailable or returned an invalid response."
+      400: t("err400"),
+      401: t("err401"),
+      402: t("err402"),
+      422: t("err422"),
+      429: t("err429"),
+      502: t("err502")
     };
-    return status + ": " + (fallback[status] || "Request failed.");
+    return status + ": " + (fallback[status] || t("reqFail"));
   }
 
   function parseResponse(response) {
@@ -770,9 +1093,9 @@
     var thead = document.createElement("thead");
     var headRow = document.createElement("tr");
     var thField = document.createElement("th");
-    thField.textContent = "Field";
+    thField.textContent = t("fieldCol");
     var thValue = document.createElement("th");
-    thValue.textContent = "Value";
+    thValue.textContent = t("valueCol");
     headRow.appendChild(thField);
     headRow.appendChild(thValue);
     thead.appendChild(headRow);
@@ -791,7 +1114,7 @@
     if (entries.length === 0) {
       var emptyRow = document.createElement("tr");
       addCell(emptyRow, "—", "null");
-      addCell(emptyRow, "No fields returned.", "null");
+      addCell(emptyRow, t("noFields"), "null");
       tbody.appendChild(emptyRow);
     } else {
       entries.forEach(function (entry) {
@@ -832,14 +1155,14 @@
       return sum + (typeof item.tokens_used === "number" ? item.tokens_used : 0);
     }, 0);
 
-    addMetaChip(resultsSummary, "Documents", String(results.length));
+    addMetaChip(resultsSummary, t("chipDocs"), String(results.length));
     if (payload.document_type) {
-      addMetaChip(resultsSummary, "Type", payload.document_type);
+      addMetaChip(resultsSummary, t("chipType"), payload.document_type);
     }
     var model = payload.model || (results[0] && results[0].model) || "—";
-    addMetaChip(resultsSummary, "Model", model);
-    addMetaChip(resultsSummary, "Tokens", String(totalTokens));
-    addMetaChip(resultsSummary, "Time", lastElapsed || "—");
+    addMetaChip(resultsSummary, t("chipModel"), model);
+    addMetaChip(resultsSummary, t("chipTokens"), String(totalTokens));
+    addMetaChip(resultsSummary, t("chipTime"), lastElapsed || "—");
 
     results.forEach(function (item) {
       var block = document.createElement("div");
@@ -851,11 +1174,11 @@
       var info = document.createElement("div");
       var title = document.createElement("p");
       title.className = "file-name";
-      title.textContent = item.filename || item.request_id || "Result";
+      title.textContent = item.filename || item.request_id || t("resultFallback");
       var sub = document.createElement("p");
       sub.className = "file-meta";
       var subParts = [];
-      if (item.request_id) subParts.push("Request " + item.request_id);
+      if (item.request_id) subParts.push(t("requestPrefix") + item.request_id);
       if (item.document_type) subParts.push(item.document_type);
       sub.textContent = subParts.join(" · ");
       info.appendChild(title);
@@ -863,10 +1186,10 @@
 
       var meta = document.createElement("div");
       meta.className = "meta-row";
-      addMetaChip(meta, "Model", item.model || "—");
+      addMetaChip(meta, t("chipModel"), item.model || "—");
       addMetaChip(
         meta,
-        "Tokens",
+        t("chipTokens"),
         typeof item.tokens_used === "number" ? String(item.tokens_used) : "—"
       );
 
@@ -879,7 +1202,7 @@
 
     rawJson.textContent = JSON.stringify(payload, null, 2);
     rawJson.classList.add("hidden");
-    toggleRawBtn.textContent = "Show JSON";
+    toggleRawBtn.textContent = t("showJson");
 
     resultCard.classList.remove("hidden");
     resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -934,12 +1257,12 @@
 
     var apiKey = apiKeyInput.value.trim();
     if (!apiKey) {
-      showError("Please enter your API key.");
+      showError(t("needKey"));
       apiKeyInput.focus();
       return;
     }
     if (!selectedFiles.length) {
-      showError("Please choose at least one document image first.");
+      showError(t("needFile"));
       dropZone.focus();
       return;
     }
@@ -981,7 +1304,7 @@
       })
       .catch(function (error) {
         finishProgress(false);
-        showError(error.message || "Unexpected error. Please try again.");
+        showError(error.message || t("unexpected"));
       })
       .finally(function () {
         setLoading(false);
@@ -998,7 +1321,7 @@
     stopSpeakBtn.addEventListener("click", stopSpeaking);
   } else {
     speakBtn.disabled = true;
-    speakBtn.title = "Text-to-speech is not supported in this browser.";
+    speakBtn.title = t("ttsNo");
   }
 
   translateBtn.addEventListener("click", function () {
@@ -1006,21 +1329,21 @@
 
     var apiKey = apiKeyInput.value.trim();
     if (!apiKey) {
-      showError("Please enter your API key to translate.");
+      showError(t("needKeyTranslate"));
       apiKeyInput.focus();
       return;
     }
 
     var text = resultsToText(lastResults);
     if (!text) {
-      showError("There is no OCR text to translate.");
+      showError(t("noTextTranslate"));
       return;
     }
 
     hideError();
     var originalLabel = translateBtn.textContent;
     translateBtn.disabled = true;
-    translateBtn.textContent = "Translating…";
+    translateBtn.textContent = t("translating");
 
     fetch("/v1/ocr/translate", {
       method: "POST",
@@ -1049,7 +1372,7 @@
         translatePanel.classList.remove("hidden");
       })
       .catch(function (error) {
-        showError(error.message || "Translation failed. Please try again.");
+        showError(error.message || t("transFail"));
       })
       .finally(function () {
         translateBtn.disabled = false;
@@ -1104,7 +1427,7 @@
 
   toggleRawBtn.addEventListener("click", function () {
     var isHidden = rawJson.classList.toggle("hidden");
-    toggleRawBtn.textContent = isHidden ? "Show JSON" : "Hide JSON";
+    toggleRawBtn.textContent = isHidden ? t("showJson") : t("hideJson");
   });
 
   copyJsonBtn.addEventListener("click", function () {
@@ -1113,7 +1436,7 @@
 
     function onCopied() {
       var original = copyJsonBtn.textContent;
-      copyJsonBtn.textContent = "Copied";
+      copyJsonBtn.textContent = t("copied");
       window.setTimeout(function () {
         copyJsonBtn.textContent = original;
       }, 1400);
@@ -1121,7 +1444,7 @@
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(onCopied).catch(function () {
-        showError("Could not copy JSON to the clipboard.");
+        showError(t("copyFail"));
       });
     } else {
       var textarea = document.createElement("textarea");
@@ -1134,7 +1457,7 @@
         document.execCommand("copy");
         onCopied();
       } catch (err) {
-        showError("Could not copy JSON to the clipboard.");
+        showError(t("copyFail"));
       }
       document.body.removeChild(textarea);
     }
@@ -1154,6 +1477,36 @@
     lastPayload = null;
     hideError();
   });
+
+  try {
+    var savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") {
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    }
+  } catch (err) {
+    // ignore
+  }
+
+  var langIdBtn = document.getElementById("lang-id");
+  var langEnBtn = document.getElementById("lang-en");
+  var themeBtn = document.getElementById("theme-btn");
+  if (langIdBtn) {
+    langIdBtn.addEventListener("click", function () {
+      applyLang("id");
+    });
+  }
+  if (langEnBtn) {
+    langEnBtn.addEventListener("click", function () {
+      applyLang("en");
+    });
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener("click", function () {
+      applyTheme(currentTheme() === "dark" ? "light" : "dark");
+    });
+  }
+
+  applyLang(currentLang);
 
   requestIdInput.value = generateRequestId();
   loadPresets();

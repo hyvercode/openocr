@@ -52,7 +52,6 @@ OLLAMA_NUM_PREDICT=16384
 ADMIN_API_KEY=change-me-to-a-long-random-string
 
 # Optional overrides:
-# AI_MODEL=
 # AI_TIMEOUT_SECONDS=1800
 # AI_MAX_CONCURRENCY=1
 # AI_MAX_RETRIES=2
@@ -66,6 +65,7 @@ ADMIN_API_KEY=change-me-to-a-long-random-string
 # RATE_LIMIT_PER_MINUTE=10
 # CREDITS_PER_REQUEST=1
 # DEFAULT_TENANT_CREDITS=100
+# AI_MAX_CONCURRENCY=4
 ```
 
 Never commit your `.env` file. Copy `.env.example` and set a strong `ADMIN_API_KEY`; the app logs a warning at startup when the default admin key is still in use.
@@ -101,7 +101,7 @@ Supported uploads: JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS, and CSV. PDF text
 `POST /v1/ocr/detect` accepts an image and returns the suggested `document_type`, `label`, `target_fields`, `instructions`, and `confidence`. Detection uses the configured AI provider, so it counts toward rate limits and consumes credits/tokens like OCR requests. In the web UI this runs automatically for each uploaded file; every file has its own document type selector and target field checklist that can still be changed or unchecked before processing.
 
 ### Multiple upload / batch processing
-`POST /v1/ocr/process-batch` accepts repeated `files` fields. Provide per-file settings via an optional `items` JSON array (same order as `files`), where each entry can define its own `document_type`, `target_fields`, and `instructions`. Global form fields are used as fallback when an item omits them. It returns a `results` array containing each file name, request ID, document type, extracted data, model, and token usage. Limit defaults to 10 files per batch (`MAX_FILES_PER_BATCH`).
+`POST /v1/ocr/process-batch` accepts repeated `files` fields. Provide per-file settings via an optional `items` JSON array (same order as `files`), where each entry can define its own `document_type`, `target_fields`, and `instructions`. Global form fields are used as fallback when an item omits them. It returns a `results` array containing each file name, request ID, document type, extracted data, model, and token usage. Limit defaults to 10 files per batch (`MAX_FILES_PER_BATCH`). Files are processed concurrently (results stay in upload order); actual parallelism is capped by `AI_MAX_CONCURRENCY` (default `1` = sequential — raise it to `2`–`4` on GPUs with enough VRAM).
 
 ### Document presets
 `GET /v1/ocr/presets` lists built-in templates. Pass `document_type=<preset_id>` to `/process` or `/process-batch` to auto-use its fields and instructions (user-supplied `target_fields` override them).

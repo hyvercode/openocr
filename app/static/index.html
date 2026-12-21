@@ -1,42 +1,50 @@
 <!doctype html>
-<html lang="en">
+<html lang="id" data-theme="dark">
 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Open OCR — Document Extraction</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261221b" />
+  <title data-i18n="docTitle">Open OCR — Ekstraksi Dokumen</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261221c" />
 </head>
 
 <body>
   <main class="app">
+    <div class="topbar">
+      <div class="lang-switch" role="group" aria-label="Language / Bahasa">
+        <button type="button" id="lang-id" class="seg-btn">ID</button>
+        <button type="button" id="lang-en" class="seg-btn">EN</button>
+      </div>
+      <button type="button" id="theme-btn" class="btn ghost small" data-i18n="themeToLight">Mode terang</button>
+    </div>
+
     <header class="hero">
       <div class="hero-badge">OPEN OCR API</div>
-      <h1>Extract structured data from any document</h1>
-      <p>Upload an image, choose the fields you need, and let the OCR model return clean JSON.</p>
+      <h1 data-i18n="heroTitle">Ekstrak data terstruktur dari dokumen apa pun</h1>
+      <p data-i18n="heroSub">Unggah gambar, pilih field yang dibutuhkan, dan biarkan model OCR mengembalikan JSON bersih.</p>
     </header>
 
     <form id="ocr-form" class="card" novalidate>
       <section class="section">
         <div class="section-head">
-          <h2>1. Authenticate</h2>
-          <span class="hint">Bearer API key</span>
+          <h2 data-i18n="secAuth">1. Autentikasi</h2>
+          <span class="hint" data-i18n="authHint">API key Bearer</span>
         </div>
         <label class="field">
-          <span>API key</span>
-          <input id="api-key" type="password" autocomplete="off" placeholder="Paste the key printed by create_tenant.py"
+          <span data-i18n="apiKeyLabel">Kunci API</span>
+          <input id="api-key" type="password" autocomplete="off" data-i18n-ph="apiKeyPh" placeholder="Tempel kunci dari create_tenant.py"
             required />
         </label>
         <label class="checkbox">
           <input id="remember-key" type="checkbox" />
-          <span>Remember key in this browser</span>
+          <span data-i18n="rememberKey">Ingat kunci di browser ini</span>
         </label>
       </section>
 
       <section class="section">
         <div class="section-head">
-          <h2>2. Documents & fields</h2>
-          <span class="hint">JPEG, PNG, WEBP, PDF, DOC/DOCX, XLSX, XLS, CSV · max 10 MB · up to 10 files</span>
+          <h2 data-i18n="secDocs">2. Dokumen &amp; field</h2>
+          <span class="hint" data-i18n="docsHint">JPEG, PNG, WEBP, PDF, DOC/DOCX, XLSX, XLS, CSV · maks 10 MB · hingga 10 file</span>
         </div>
 
         <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop images">
@@ -44,9 +52,8 @@
             accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx,application/vnd.ms-excel,.xls,.csv,text/csv"
             multiple hidden />
           <div class="drop-icon" aria-hidden="true">↑</div>
-          <p class="drop-title">Drop images here or <span>browse</span></p>
-          <p class="drop-sub">Images, PDF, DOC/DOCX, and Excel/CSV files supported. Each file gets its own auto-detected
-            document type and field checklist.</p>
+          <p class="drop-title" data-i18n-html="dropTitle">Tarik gambar ke sini atau <span>telusuri</span></p>
+          <p class="drop-sub" data-i18n="dropSub">File gambar, PDF, DOC/DOCX, dan Excel/CSV didukung. Tiap file dapat tipe dokumen dan daftar field otomatis.</p>
         </div>
 
         <div id="file-list" class="file-list hidden"></div>
@@ -54,20 +61,20 @@
 
       <section class="section">
         <div class="section-head">
-          <h2>3. Extraction options</h2>
-          <span class="hint">Optional fields</span>
+          <h2 data-i18n="secOpts">3. Opsi ekstraksi</h2>
+          <span class="hint" data-i18n="optsHint">Field opsional</span>
         </div>
 
         <label class="field">
-          <span>Instructions</span>
+          <span data-i18n="instrLabel">Instruksi</span>
           <textarea id="instructions" rows="3" maxlength="2000"
-            placeholder="e.g. Amounts are in IDR. Use YYYY-MM-DD for dates."></textarea>
+            data-i18n-ph="instrPh" placeholder="mis. Nominal dalam IDR. Format tanggal YYYY-MM-DD."></textarea>
         </label>
 
         <label class="field">
-          <span>Request ID</span>
+          <span data-i18n="reqIdLabel">ID Request</span>
           <input id="request-id" type="text" maxlength="128" />
-          <small>Unique identifier echoed back in the response.</small>
+          <small data-i18n="reqIdNote">Pengenal unik yang dikembalikan dalam respons.</small>
         </label>
       </section>
 
@@ -75,7 +82,7 @@
         <div class="progress-head">
           <span class="progress-title">
             <span id="progress-spinner" class="spinner" aria-hidden="true"></span>
-            <span id="progress-status">Processing document</span>
+            <span id="progress-status">Memproses dokumen</span>
           </span>
           <span id="progress-elapsed" class="progress-elapsed">0.0s</span>
         </div>
@@ -83,11 +90,11 @@
           <div id="progress-fill" class="progress-fill"></div>
         </div>
         <ol class="steps">
-          <li data-step="prepare"><span class="step-dot"></span><span>Preparing request</span></li>
-          <li data-step="validate"><span class="step-dot"></span><span>Uploading, validating image &amp; quota</span>
+          <li data-step="prepare"><span class="step-dot"></span><span data-i18n="stepPrepare">Menyiapkan permintaan</span></li>
+          <li data-step="validate"><span class="step-dot"></span><span data-i18n="stepValidate">Mengunggah, memvalidasi gambar &amp; kuota</span>
           </li>
-          <li data-step="ocr"><span class="step-dot"></span><span>Running OCR model</span></li>
-          <li data-step="parse"><span class="step-dot"></span><span>Parsing result &amp; saving usage</span></li>
+          <li data-step="ocr"><span class="step-dot"></span><span data-i18n="stepOcr">Menjalankan model OCR</span></li>
+          <li data-step="parse"><span class="step-dot"></span><span data-i18n="stepParse">Memparsing hasil &amp; menyimpan pemakaian</span></li>
         </ol>
       </div>
 
@@ -96,26 +103,26 @@
       <div class="actions">
         <button type="submit" id="submit-btn" class="btn primary">
           <span id="spinner" class="spinner hidden" aria-hidden="true"></span>
-          <span id="submit-label">Extract fields</span>
+          <span id="submit-label" data-i18n="submit">Ekstrak field</span>
         </button>
-        <button type="button" id="reset-btn" class="btn ghost">Reset</button>
+        <button type="button" id="reset-btn" class="btn ghost" data-i18n="reset">Atur ulang</button>
       </div>
     </form>
 
     <section id="verified-models-card" class="card hidden" aria-live="polite">
       <div class="section-head">
-        <h2>Model terverifikasi</h2>
-        <span class="hint">Hasil uji OCR lokal memakai file di folder example/</span>
+        <h2 data-i18n="verifiedTitle">Model terverifikasi</h2>
+        <span class="hint" data-i18n="verifiedHint">Hasil uji OCR lokal memakai file di folder example/</span>
       </div>
       <ul id="verified-models" class="verified-list"></ul>
     </section>
 
     <section id="result-card" class="card result hidden" aria-live="polite">
       <div class="section-head">
-        <h2>Result</h2>
+        <h2 data-i18n="resultTitle">Hasil</h2>
         <div class="result-actions">
-          <button type="button" id="toggle-raw" class="btn ghost small">Show JSON</button>
-          <button type="button" id="copy-json" class="btn ghost small">Copy JSON</button>
+          <button type="button" id="toggle-raw" class="btn ghost small" data-i18n="showJson">Tampilkan JSON</button>
+          <button type="button" id="copy-json" class="btn ghost small" data-i18n="copyJson">Salin JSON</button>
         </div>
       </div>
 
@@ -124,7 +131,7 @@
 
       <div class="a11y-bar">
         <div class="a11y-group">
-          <label for="voice-lang">Read aloud</label>
+          <label for="voice-lang" data-i18n="readAloud">Bacakan</label>
           <select id="voice-lang">
             <option value="id-ID">Bahasa Indonesia</option>
             <option value="en-US">English (US)</option>
@@ -134,11 +141,11 @@
             <option value="ja-JP">Japanese</option>
             <option value="ar-SA">Arabic</option>
           </select>
-          <button type="button" id="speak-btn" class="btn ghost small">Read aloud</button>
-          <button type="button" id="stop-speak-btn" class="btn ghost small hidden">Stop</button>
+          <button type="button" id="speak-btn" class="btn ghost small" data-i18n="readAloudBtn">Bacakan</button>
+          <button type="button" id="stop-speak-btn" class="btn ghost small hidden" data-i18n="stopBtn">Berhenti</button>
         </div>
         <div class="a11y-group">
-          <label for="translate-lang">Translate to</label>
+          <label for="translate-lang" data-i18n="translateTo">Terjemahkan ke</label>
           <select id="translate-lang">
             <option value="English">English</option>
             <option value="Bahasa Indonesia">Bahasa Indonesia</option>
@@ -147,7 +154,7 @@
             <option value="Japanese">Japanese</option>
             <option value="Arabic">Arabic</option>
           </select>
-          <button type="button" id="translate-btn" class="btn ghost small">Translate</button>
+          <button type="button" id="translate-btn" class="btn ghost small" data-i18n="translateBtn">Terjemahkan</button>
         </div>
       </div>
 
@@ -155,7 +162,7 @@
 
       <div id="translate-panel" class="translate-panel hidden">
         <div class="translate-head">
-          <span>Translation <span id="translate-lang-label" class="hint"></span></span>
+          <span><span data-i18n="translateHead">Terjemahan</span> <span id="translate-lang-label" class="hint"></span></span>
           <span id="translate-meta" class="hint"></span>
         </div>
         <p id="translate-output" class="translate-output"></p>
@@ -163,7 +170,7 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=20261221" defer></script>
+  <script src="/static/app.js?v=20261221e" defer></script>
 </body>
 
 </html>

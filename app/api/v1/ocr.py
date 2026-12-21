@@ -1,6 +1,7 @@
+import asyncio
 import json
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import ValidationError
@@ -8,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.deps import get_current_tenant, get_db
-from app.models.database import Tenant
+from app.models.database import AsyncSessionLocal, Tenant
 from app.schemas.ocr import OcrRequest, TranslateRequest
 from app.services.document_detector import detect_document_type
 from app.services.document_loader import (
@@ -308,7 +309,6 @@ async def process_ocr_batch(
         ),
     ),
     tenant: Tenant = Depends(get_current_tenant),
-    db: AsyncSession = Depends(get_db),
 ):
     if not files:
         raise HTTPException(
@@ -399,43 +399,55 @@ async def process_ocr_batch(
             )
         )
 
-    results: List[Dict[str, object]] = []
-    total_tokens = 0
-    for (
-        filename,
-        document,
-        item_request_id,
-        item_preset,
-        effective_fields,
-        effective_instructions,
-    ) in plans:
-        try:
-            result = await perform_ocr(
-                session=db,
-                tenant_id=tenant.id,
-                images_base64=document.images_base64,
-                document_text=document.text,
-                target_fields=effective_fields,
-                instructions=effective_instructions,
-                document_type=item_preset.id if item_preset is not None else None,
-            )
-        except OcrError as exc:
-            logger.warning(
-                "OCR provider failure for request %s: %s", item_request_id, exc
-            )
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
-            ) from exc
-        except HTTPException:
-            raise
-        except Exception as exc:
-            logger.exception(
-                "Unexpected OCR failure for request %s", item_request_id
-            )
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Internal server error",
-            ) from exc
+    # Files run concurrently: AsyncSession is not safe for concurrent use,
+    # so each file gets its own session. Provider-level parallelism is
+    # capped by the semaphore in ai_client (AI_MAX_CONCURRENCY).
+    async def _run_plan(
+        plan: Tuple[
+            str,
+            ProcessedDocument,
+            str,
+            Optional[OcrPreset],
+            List[str],
+            Optional[str],
+        ],
+    ) -> Dict[str, object]:
+        (
+            filename,
+            document,
+            item_request_id,
+            item_preset,
+            effective_fields,
+            effective_instructions,
+        ) = plan
+        async with AsyncSessionLocal() as session:
+            try:
+                result = await perform_ocr(
+                    session=session,
+                    tenant_id=tenant.id,
+                    images_base64=document.images_base64,
+                    document_text=document.text,
+                    target_fields=effective_fields,
+                    instructions=effective_instructions,
+                    document_type=item_preset.id if item_preset is not None else None,
+                )
+            except OcrError as exc:
+                logger.warning(
+                    "OCR provider failure for request %s: %s", item_request_id, exc
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
+                ) from exc
+            except HTTPException:
+                raise
+            except Exception as exc:
+                logger.exception(
+                    "Unexpected OCR failure for request %s", item_request_id
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Internal server error",
+                ) from exc
 
         item: Dict[str, object] = {
             "filename": filename,
@@ -444,8 +456,13 @@ async def process_ocr_batch(
         }
         if item_preset is not None:
             item["document_type"] = item_preset.id
-        results.append(item)
-        total_tokens += int(result.get("tokens_used") or 0)
+        return item
+
+    plan_results: List[Dict[str, Any]] = await asyncio.gather(
+        *(_run_plan(plan) for plan in plans)
+    )
+    results: List[Dict[str, object]] = list(plan_results)
+    total_tokens = sum(int(item.get("tokens_used") or 0) for item in results)
 
     result_types = {
         item["document_type"]

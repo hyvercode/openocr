@@ -9,3 +9,4 @@ venv/
 docs/
 .ruff_cache/
 .DS_Store
+.opencode

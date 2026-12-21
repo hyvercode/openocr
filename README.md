@@ -74,6 +74,10 @@ Never commit your `.env` file. Copy `.env.example` and set a strong `ADMIN_API_K
 1. **Start the FastAPI server**:
    ```bash
    uvicorn app.main:app --reload
+
+   or
+
+   python3 -m uvicorn app.main:app --reload
    ```
    Tables are created automatically on startup when using SQLite.
    Open the web UI at http://localhost:8000 (API docs at http://localhost:8000/docs).

@@ -7,3 +7,4 @@ venv/
 *.sqlite3
 .pytest_cache/
 docs/
+.ruff_cache/

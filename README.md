@@ -108,7 +108,7 @@ Supported uploads: JPEG, PNG, WEBP, PDF, DOC, DOCX, XLSX, XLS, and CSV. PDF text
 
 - **Keuangan & Multifinance**: `ktp`, `kk`, `npwp`, `paspor`, `bpkb_stnk`, `invoice`, `kuitansi`, `mutasi_rekening`, `buku_tabungan`, `rekening_koran`
 - **Operasional & Logistik**: `surat_jalan`, `label_pengiriman`, `plat_nomor`
-- **Hukum, HR & Arsip**: `kontrak`, `cv`, `sertifikat`, `formulir`, `arsip_dokumen`
+- **Hukum, HR & Arsip**: `kontrak`, `cv`, `slip_gaji`, `sertifikat`, `formulir`, `arsip_dokumen`
 - **Aksesibilitas & Media**: `teks_cetak`
 - **Dokumen & File**: `pdf`, `doc`, `excel`
 - **Lainnya / Other**: `other` (field kustom sesuai kebutuhan)

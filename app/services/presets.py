@@ -352,6 +352,37 @@ PRESETS: Dict[str, OcrPreset] = {
             "contact details exactly as written."
         ),
     ),
+    "slip_gaji": OcrPreset(
+        id="slip_gaji",
+        label="Slip Gaji / Payslip",
+        category=HUKUM_HR,
+        description="Slip gaji karyawan untuk verifikasi penghasilan dan payroll.",
+        target_fields=[
+            "company_name",
+            "employee_name",
+            "employee_id",
+            "position",
+            "department",
+            "period",
+            "pay_date",
+            "basic_salary",
+            "allowances",
+            "overtime_pay",
+            "bonus",
+            "deductions",
+            "gross_salary",
+            "net_salary",
+        ],
+        instructions=(
+            "The document is an Indonesian employee payslip (slip gaji). "
+            "Return allowances as an array of objects with keys name and "
+            "amount, and deductions as an array of objects with keys name "
+            "and amount (e.g. PPh 21, BPJS Kesehatan, BPJS Ketenagakerjaan). "
+            "net_salary is the take-home pay. Return monetary amounts as "
+            "numbers without thousands separators, keeping the decimal "
+            "separator. Use YYYY-MM-DD for dates."
+        ),
+    ),
     "sertifikat": OcrPreset(
         id="sertifikat",
         label="Sertifikat",
@@ -508,6 +539,7 @@ PRESET_ORDER = [
     "plat_nomor",
     "kontrak",
     "cv",
+    "slip_gaji",
     "sertifikat",
     "formulir",
     "arsip_dokumen",
@@ -529,6 +561,9 @@ def get_preset(preset_id: Optional[str]) -> Optional[OcrPreset]:
         "lainnya": "other",
         "lain": "other",
         "custom": "other",
+        "slipgaji": "slip_gaji",
+        "payslip": "slip_gaji",
+        "salary_slip": "slip_gaji",
         "pdf_document": "pdf",
         "document": "pdf",
         "pdf_file": "pdf",
